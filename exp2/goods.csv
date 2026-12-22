@@ -1,0 +1,4 @@
+product_id,product_name,category,unit_price,ingredients
+P01,Croissant,Pastry,60.00,Flour-Butter
+P02,Sourdough,Bread,120.00,Flour-Water-Salt
+P03,Muffin,Cake,45.00,Flour-Sugar-Egg

@@ -1,0 +1,8 @@
+receipt_id,customer_id,transaction_date,total_amount,payment_method
+R001,101,2026-02-01,250.50,Card
+R002,101,2026-02-01,120.00,Cash
+R003,101,2026-02-05,149.50,UPI
+R004,102,2026-02-02,180.00,Card
+R005,102,2026-02-02,90.00,UPI
+R006,103,2026-02-03,60.00,Cash
+R007,999,2026-02-04,50.00,Cash

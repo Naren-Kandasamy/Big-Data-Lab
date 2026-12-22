@@ -1,0 +1,8 @@
+receipt_id,product_id,quantity,unit_price_at_purchase
+R001,P01,3,60.00
+R001,P03,2,45.00
+R002,P02,1,120.00
+R003,P01,2,60.00
+R004,P02,1,120.00
+R005,P03,2,45.00
+R006,P01,1,60.00

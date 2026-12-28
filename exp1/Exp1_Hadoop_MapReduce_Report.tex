@@ -1,0 +1,466 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=0.8in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{courier}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{hyperref}
+
+\definecolor{primary}{HTML}{000000}
+\definecolor{accent}{HTML}{000000}
+\definecolor{codebg}{HTML}{F7F7F7}
+\definecolor{codeborder}{HTML}{666666}
+\definecolor{phbg}{HTML}{F7F7F7}
+\definecolor{phborder}{HTML}{444444}
+\definecolor{kwcolor}{HTML}{000000}
+\definecolor{strcolor}{HTML}{000000}
+\definecolor{cmtcolor}{HTML}{444444}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=black,
+  citecolor=black,
+  pdftitle={ICS1612 Big Data Management Lab - Ex. 1 Hadoop MapReduce},
+  pdfauthor={Naren Karthik Kandasamy}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textbf{ICS1612} -- Big Data Management Laboratory}
+\rhead{\small Ex. 1: Hadoop MapReduce on Single-Node Cluster}
+\cfoot{\small Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstdefinestyle{javastyle}{
+  language=Java,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{kwcolor}\bfseries,
+  stringstyle=\color{strcolor},
+  commentstyle=\color{cmtcolor}\itshape,
+  numbers=left,
+  numberstyle=\tiny\color{cmtcolor},
+  numbersep=6pt,
+  frame=single,
+  rulecolor=\color{codeborder},
+  breaklines=true,
+  breakatwhitespace=true,
+  showstringspaces=false,
+  tabsize=4,
+  captionpos=b
+}
+
+\lstdefinestyle{bashstyle}{
+  language=bash,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{kwcolor}\bfseries,
+  stringstyle=\color{strcolor},
+  commentstyle=\color{cmtcolor}\itshape,
+  frame=single,
+  rulecolor=\color{codeborder},
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible
+}
+
+\newcommand{\screenshotbox}[2]{%
+  \begin{center}
+  \fcolorbox{phborder}{phbg}{%
+    \parbox{0.94\textwidth}{%
+      \vspace{0.35em}
+      \centering
+      \textbf{\color{phborder!80!black}Screenshot Placeholder:} #1\\[0.25em]
+      {\footnotesize\color{black!70}#2}
+      \vspace{0.35em}
+    }%
+  }
+  \end{center}
+}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+  \centering
+  \vspace*{1.0cm}
+  {\Large\bfseries Sri Sivasubramaniya Nadar College of Engineering\par}
+  {\normalsize Kalavakkam -- 603 110 (An Autonomous Institution, Affiliated to Anna University, Chennai)\par}
+  \vspace{1.2cm}
+  {\large\bfseries M. Tech 5 Year Integrated in CSE -- III Year (VI Semester)\par}
+  {\large Regulation R2023 \quad|\quad Academic Year: 2026--2027 (Even)\par}
+  \vspace{1.8cm}
+  {\color{primary}\rule{\textwidth}{1.5pt}\par}
+  \vspace{0.5cm}
+  {\Huge\bfseries\color{primary} ICS1612 -- Big Data Management Laboratory\par}
+  \vspace{0.4cm}
+  {\LARGE\bfseries Experiment 1\par}
+  \vspace{0.3cm}
+  {\Large Hadoop MapReduce Jobs for Text Processing and Log Analysis on a Single-Node Cluster\par}
+  \vspace{0.5cm}
+  {\color{primary}\rule{\textwidth}{1.5pt}\par}
+  \vfill
+  \begin{tabular}{@{}ll@{}}
+    \textbf{Name:} & Naren Karthik Kandasamy \\[0.35em]
+    \textbf{Branch:} & M.Tech Integrated CSE (5 Years) \\[0.35em]
+    \textbf{Year / Sem:} & 3/5 \\[0.35em]
+    \textbf{Faculty In-charge:} & Dr. Y.V. Lokeswari \\[0.35em]
+    \textbf{Course Outcome / Level:} & CO1, K3 \\[0.35em]
+    \textbf{Environment:} & Linux, OpenJDK 11 (\texttt{/opt/jdk11}), Hadoop 3.3.6 \\
+  \end{tabular}
+  \vspace{1.2cm}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\newpage
+\pagenumbering{arabic}
+
+% ==================== 1. LEARNING OBJECTIVES ====================
+\section{Learning Objectives}
+\begin{itemize}[leftmargin=1.5em]
+  \item Configure and verify a single-node Apache Hadoop 3.3.6 cluster with HDFS and YARN.
+  \item Understand and practice core HDFS file system operations, ingestion, and export commands.
+  \item Design, compile (using Java 11), package into JARs, and execute MapReduce jobs on YARN.
+  \item Implement text processing and web log analytics pipelines covering word counting, first-character frequency analysis, inverted index construction, and Common Log Format (CLF) filtering/aggregation.
+  \item Apply optimization techniques including combiners, multi-output routing, and composite key tagging to minimize job overhead.
+\end{itemize}
+
+% ==================== 2. HADOOP ARCHITECTURE ====================
+\section{Overall Hadoop Architecture}
+Apache Hadoop follows a master--worker architecture composed of three primary layers: \textbf{HDFS} (distributed storage), \textbf{YARN} (cluster resource management and scheduling), and \textbf{MapReduce} (distributed batch computation).
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.8cm and 1.1cm,
+  box/.style={draw=primary, rounded corners=3pt, fill=codebg, align=center, font=\footnotesize, minimum width=2.5cm, minimum height=0.85cm},
+  master/.style={draw=black, thick, rounded corners=2pt, fill=black!8, align=center, font=\footnotesize\bfseries, minimum width=2.9cm, minimum height=0.95cm},
+  worker/.style={draw=primary!80, rounded corners=3pt, fill=white, align=center, font=\scriptsize, minimum width=2.4cm, minimum height=0.85cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, color=primary!80}
+]
+  \node[box, fill=primary!12, minimum width=4.2cm] (client) {\textbf{Client / Driver Program}\\\scriptsize\texttt{hdfs dfs}, \texttt{hadoop jar}};
+
+  % Masters
+  \node[master, below left=1.0cm and 1.0cm of client] (nn) {NameNode\\(HDFS Master)\\\scriptsize\normalfont Metadata, Block Map};
+  \node[master, below right=1.0cm and 1.0cm of client] (rm) {ResourceManager\\(YARN Master)\\\scriptsize\normalfont Scheduler, AppManager};
+
+  % Workers row
+  \node[worker, below=1.2cm of nn] (dn1) {\textbf{DataNode 1}\\HDFS Blocks\\(Replication = 1)};
+  \node[worker, right=0.5cm of dn1] (nm1) {\textbf{NodeManager 1}\\AppMaster / Map\\\& Reduce Containers};
+  \node[worker, below=0.5cm of dn1] (disk1) {Local Storage\\\texttt{hdfs/datanode}};
+  \node[worker, below=0.5cm of nm1] (mr1) {Map $\to$ Shuffle/Sort\\$\to$ Reduce};
+
+  \begin{scope}[on background layer]
+    \node[draw=accent, dashed, rounded corners=4pt, fit=(nn)(dn1)(disk1), inner sep=8pt, label={[font=\scriptsize\bfseries,color=accent]above:HDFS Storage Layer (:9870 / :9000)}] {};
+    \node[draw=primary!70, dashed, rounded corners=4pt, fit=(rm)(nm1)(mr1), inner sep=8pt, label={[font=\scriptsize\bfseries,color=primary]above:YARN \& MapReduce Layer (:8088)}] {};
+  \end{scope}
+
+  \draw[arr] (client.south west) -- node[left,font=\tiny]{RPC :9000} (nn.north);
+  \draw[arr] (client.south east) -- node[right,font=\tiny]{Submit Job} (rm.north);
+  \draw[arr] (nn) -- node[left,font=\tiny]{Heartbeat / Block Report} (dn1);
+  \draw[arr] (rm) -- node[right,font=\tiny]{Allocate Containers} (nm1);
+  \draw[arr] (dn1) -- (disk1);
+  \draw[arr] (nm1) -- (mr1);
+  \draw[arr, <->, color=accent] (dn1) -- node[above,font=\tiny]{Data Locality} (nm1);
+\end{tikzpicture}
+\end{center}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{HDFS:} The \emph{NameNode} manages the filesystem namespace and metadata, while \emph{DataNodes} store actual data blocks. On a single-node cluster, \texttt{dfs.replication} is set to \texttt{1}.
+  \item \textbf{YARN:} The \emph{ResourceManager} allocates cluster resources across applications, while the \emph{NodeManager} launches and monitors containers (ApplicationMaster, Map tasks, Reduce tasks).
+  \item \textbf{MapReduce Execution Flow:} Input splits $\rightarrow$ \texttt{Mapper} $\rightarrow$ optional \texttt{Combiner} $\rightarrow$ Shuffle \& Sort by key $\rightarrow$ \texttt{Reducer} $\rightarrow$ output written to HDFS (\texttt{part-r-00000}).
+\end{itemize}
+
+% ==================== 3. SINGLE-NODE SETUP ====================
+\section{Single-Node Hadoop 3.3.6 Installation Steps}
+The following steps configure Hadoop 3.3.6 in pseudo-distributed (single-node) mode using \textbf{Temurin OpenJDK 11} (\texttt{/opt/jdk11}) as required by the project source code (which uses Java 11 features such as \texttt{var} and \texttt{String.isBlank()}).
+
+\subsection{Step 1: Verify Java 11 \& Set Environment Variables}
+\begin{lstlisting}[style=bashstyle]
+export JAVA_HOME=/opt/jdk11
+export HADOOP_HOME=$HOME/hadoop
+export PATH=$JAVA_HOME/bin:$HADOOP_HOME/bin:$HADOOP_HOME/sbin:$PATH
+$JAVA_HOME/bin/java -version   # OpenJDK 11.0.30 (Temurin)
+\end{lstlisting}
+
+\subsection{Step 2: Download and Extract Hadoop 3.3.6}
+\begin{lstlisting}[style=bashstyle]
+wget https://downloads.apache.org/hadoop/common/hadoop-3.3.6/hadoop-3.3.6.tar.gz
+mkdir -p $HADOOP_HOME
+tar -xzf hadoop-3.3.6.tar.gz -C $HADOOP_HOME --strip-components=1
+\end{lstlisting}
+\noindent\textit{Note:} On Ubuntu systems with sudo access, the handout extracts to \texttt{/usr/local/hadoop}. Installing into \texttt{\$HOME/hadoop} works identically without requiring root privileges.
+
+\subsection{Step 3: Configure Hadoop XML Files (\texttt{\$HADOOP\_HOME/etc/hadoop/})}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{\texttt{hadoop-env.sh}:} Set \texttt{export JAVA\_HOME=/opt/jdk11}.
+  \item \textbf{\texttt{core-site.xml}:} Set \texttt{fs.defaultFS = hdfs://localhost:9000}.
+  \item \textbf{\texttt{hdfs-site.xml}:} Set \texttt{dfs.replication = 1},\\ \texttt{dfs.namenode.name.dir = file://\$HADOOP\_HOME/hdfs/namenode}, and\\ \texttt{dfs.datanode.data.dir = file://\$HADOOP\_HOME/hdfs/datanode}.
+  \item \textbf{\texttt{mapred-site.xml}:} Set \texttt{mapreduce.framework.name = yarn} and pass\\ \texttt{HADOOP\_MAPRED\_HOME=\$HADOOP\_HOME} for AM/map/reduce envs.
+  \item \textbf{\texttt{yarn-site.xml}:} Set \texttt{yarn.nodemanager.aux-services = mapreduce\_shuffle}.
+\end{itemize}
+
+\subsection{Step 4: Enable Passwordless SSH to \texttt{localhost}}
+\begin{lstlisting}[style=bashstyle]
+ssh-keygen -t rsa -P '' -f ~/.ssh/id_rsa
+cat ~/.ssh/id_rsa.pub >> ~/.ssh/authorized_keys
+chmod 0600 ~/.ssh/authorized_keys
+ssh localhost 'echo SSH_OK'
+\end{lstlisting}
+\noindent\textit{Status:} Verified locally on this machine (\texttt{sshd} is active and \texttt{ssh -o BatchMode=yes localhost} returned \texttt{SSH\_OK}).
+
+\subsection{Step 5: Format HDFS, Start Daemons, and Verify}
+\begin{lstlisting}[style=bashstyle]
+hdfs namenode -format
+start-dfs.sh
+start-yarn.sh
+jps   # Expect: NameNode, DataNode, SecondaryNameNode, ResourceManager, NodeManager
+hdfs dfs -mkdir -p /user/$USER
+\end{lstlisting}
+
+Web UIs:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{HDFS NameNode \& DataNode UI:} \url{http://localhost:9870}
+  \item \textbf{YARN ResourceManager UI:} \url{http://localhost:8088}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{screenshots/term_00_setup_jps.png}
+  \caption{Verified Java 11 (\texttt{11.0.30}), Hadoop 3.3.6, \texttt{jps} daemons, and uploaded HDFS inputs.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/ui_namenode_overview.png}
+  \caption{HDFS NameNode Overview UI (\texttt{http://localhost:9870}).}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/ui_namenode_datanode.png}
+  \caption{HDFS DataNode Information UI (\texttt{http://localhost:9870/dfshealth.html\#tab-datanode}).}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/ui_hdfs_explorer.png}
+  \caption{HDFS Explorer (\texttt{/user/nkandasamy}) showing uploaded inputs and all 4 MapReduce output directories.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{screenshots/ui_yarn_apps.png}
+  \caption{YARN ResourceManager UI (\texttt{http://localhost:8088/cluster/apps}) showing all 4 completed MapReduce jobs.}
+\end{figure}
+
+% ==================== 4. HDFS COMMANDS ====================
+\section{HDFS Operations \& JAR Execution Commands}
+
+\subsection{Upload and Download Commands}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Operation} & \textbf{Command} \\
+\midrule
+Upload single file & \texttt{hdfs dfs -put /local/file.txt /hdfs/dest/} \\
+Upload multiple files & \texttt{hdfs dfs -put file1.txt file2.txt /hdfs/dest/} \\
+Upload directory & \texttt{hdfs dfs -put /local/dir/ /hdfs/dest/} \\
+Copy from local & \texttt{hdfs dfs -copyFromLocal /local/file.txt /hdfs/dest/} \\
+Move from local & \texttt{hdfs dfs -moveFromLocal /local/file.txt /hdfs/dest/} \\
+Download single file & \texttt{hdfs dfs -get /hdfs/file.txt /local/dest/} \\
+Copy to local & \texttt{hdfs dfs -copyToLocal /hdfs/file.txt /local/dest/} \\
+Merge \& download & \texttt{hdfs dfs -getmerge /hdfs/input/*.txt /local/merged.txt} \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Essential \& Advanced HDFS File Operations}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Operation} & \textbf{Command} \\
+\midrule
+List contents / recursive & \texttt{hdfs dfs -ls /path} \quad|\quad \texttt{hdfs dfs -ls -R /path} \\
+Create dir / parents & \texttt{hdfs dfs -mkdir /dir} \quad|\quad \texttt{hdfs dfs -mkdir -p /a/b/c} \\
+View file / last 1 KB & \texttt{hdfs dfs -cat /path/file} \quad|\quad \texttt{hdfs dfs -tail /path/file} \\
+Copy / Move within HDFS & \texttt{hdfs dfs -cp /src /dst} \quad|\quad \texttt{hdfs dfs -mv /old /new} \\
+Remove file / dir & \texttt{hdfs dfs -rm /file} \quad|\quad \texttt{hdfs dfs -rm -r -skipTrash /dir} \\
+Disk usage / free space & \texttt{hdfs dfs -du -h /path} \quad|\quad \texttt{hdfs dfs -df -h} \\
+Permissions / ownership & \texttt{hdfs dfs -chmod 755 /file} \quad|\quad \texttt{hdfs dfs -chown u:g /file} \\
+Empty file / count / test & \texttt{hdfs dfs -touchz /f}, \texttt{-count /dir}, \texttt{-test -e /f} \\
+Append / find & \texttt{hdfs dfs -appendToFile l.txt /f}, \texttt{-find /p -name "*.txt"} \\
+Set replication / fsck & \texttt{hdfs dfs -setrep -w 3 /f}, \texttt{hdfs fsck /p -files -blocks -locations} \\
+Config / snapshot & \texttt{hdfs getconf -confKey dfs.replication}, \texttt{hdfs dfs -createSnapshot /p s1} \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Compiling, Packaging, and Executing a MapReduce JAR (Java 11)}
+\begin{lstlisting}[style=bashstyle]
+mkdir -p classes
+/opt/jdk11/bin/javac -classpath "$(hadoop classpath)" -d classes TaskName.java
+/opt/jdk11/bin/jar -cvf taskname.jar -C classes/ .
+hadoop jar taskname.jar TaskName /user/$USER/input_path /user/$USER/output_path
+hdfs dfs -cat /user/$USER/output_path/part-r-00000
+\end{lstlisting}
+
+\newpage
+
+% ==================== 5. TASK 1 ====================
+\section{Task 1: Word Count Analysis}
+\textbf{Objective:} Quantify the frequency of each unique word in a text corpus using a Mapper, Combiner, and Reducer.
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Component} & \textbf{Description / Data Format} \\
+\midrule
+Sample Input (\texttt{input.txt}) & \texttt{hello world hello hadoop} \\
+Map Task & Trims each line, skips blank lines (Java 11 \texttt{isBlank()}), splits on whitespace (\texttt{\textbackslash s+}), and emits each word with count \texttt{1}. \\
+Map Input $\langle K_1, V_1 \rangle$ & \texttt{<LongWritable offset, Text line>} (e.g., \texttt{<0, "hello world hello hadoop">}) \\
+Map Output $\langle K_2, V_2 \rangle$ & \texttt{<Text word, IntWritable 1>} (e.g., \texttt{<"hello", 1>}, \texttt{<"world", 1>}, \texttt{<"hello", 1>}, \texttt{<"hadoop", 1>}) \\
+Reduce Task (+ Combiner) & Sums all \texttt{IntWritable} counts emitted for the same word key. \\
+Reduce Input $\langle K_2, [V_2] \rangle$ & \texttt{<"hadoop", [1]>}, \texttt{<"hello", [1, 1]>}, \texttt{<"world", [1]>} \\
+Reduce Output $\langle K_3, V_3 \rangle$ & \texttt{<Text word, IntWritable totalCount>} \\
+Sample Final Output & \texttt{hadoop\quad 1}, \quad \texttt{hello\quad 2}, \quad \texttt{world\quad 1} \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Java Implementation (\texttt{WordCount.java})}
+\lstinputlisting[style=javastyle,caption={WordCount.java}]{WordCount.java}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/term_01_WordCount.png}
+  \caption{Task 1 (\texttt{WordCount}) compilation, YARN execution counters, and \texttt{part-r-00000} output.}
+\end{figure}
+
+% ==================== 6. TASK 2 ====================
+\section{Task 2: First Character Frequency Analysis}
+\textbf{Objective:} Analyze the distribution of initial characters across all words in the input text.
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Component} & \textbf{Description / Data Format} \\
+\midrule
+Sample Input (\texttt{input.txt}) & \texttt{hello world hello hadoop} \\
+Map Task & Splits each trimmed line on whitespace, skips empty tokens, extracts \texttt{substring(0, 1)}, and emits count \texttt{1}. \\
+Map Input $\langle K_1, V_1 \rangle$ & \texttt{<LongWritable offset, Text line>} \\
+Map Output $\langle K_2, V_2 \rangle$ & \texttt{<Text firstChar, IntWritable 1>} (e.g., \texttt{<"h", 1>}, \texttt{<"w", 1>}, \texttt{<"h", 1>}, \texttt{<"h", 1>}) \\
+Reduce Task (+ Combiner) & Aggregates all \texttt{IntWritable} counts for each initial character key. \\
+Reduce Input $\langle K_2, [V_2] \rangle$ & \texttt{<"h", [1, 1, 1]>}, \texttt{<"w", [1]>} \\
+Reduce Output $\langle K_3, V_3 \rangle$ & \texttt{<Text firstChar, IntWritable totalCount>} \\
+Sample Final Output & \texttt{h\quad 3}, \quad \texttt{w\quad 1} \quad\textit{(Note: \texttt{hello}, \texttt{hello}, \texttt{hadoop} all start with \texttt{h}.)} \\
+\bottomrule
+\end{tabularx}
+
+\noindent\textbf{Efficiency Comparison with Word Count:} Both jobs perform a single linear scan with the same combiner optimization; however, \texttt{FirstCharCount} produces a much smaller key space (bounded by the character set rather than vocabulary size), drastically reducing shuffle/sort memory and network I/O on large corpora.
+
+\subsection{Java Implementation (\texttt{FirstCharCount.java})}
+\lstinputlisting[style=javastyle,caption={FirstCharCount.java}]{FirstCharCount.java}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/term_02_FirstCharCount.png}
+  \caption{Task 2 (\texttt{FirstCharCount}) compilation, YARN execution counters, and \texttt{part-r-00000} output.}
+\end{figure}
+
+% ==================== 7. TASK 3 ====================
+\section{Task 3: Inverted Index Construction}
+\textbf{Objective:} Build a search-engine-style inverted index mapping each normalized term to the documents containing it along with per-document term frequencies.
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Component} & \textbf{Description / Data Format} \\
+\midrule
+Sample Inputs & \texttt{doc1.txt}: \texttt{hello world} \quad|\quad \texttt{doc2.txt}: \texttt{hello hadoop} \\
+Map Task & Obtains the source filename via \texttt{((FileSplit) context.getInputSplit()).getPath().getName()}, lowercases and strips punctuation (\texttt{[\^{}a-z0-9\textbackslash s]}), and emits \texttt{<word, filename>}. \\
+Map Input $\langle K_1, V_1 \rangle$ & \texttt{<LongWritable offset, Text line>} from \texttt{doc1.txt} and \texttt{doc2.txt} \\
+Map Output $\langle K_2, V_2 \rangle$ & \texttt{<"hello", "doc1.txt">}, \texttt{<"world", "doc1.txt">}, \texttt{<"hello", "doc2.txt">}, \texttt{<"hadoop", "doc2.txt">} \\
+Reduce Task & Counts occurrences per filename using a \texttt{HashMap<String, Integer>} to eliminate duplicate entries and formats the posting list as \texttt{(doc, count)}. \\
+Reduce Input $\langle K_2, [V_2] \rangle$ & \texttt{<"hadoop", ["doc2.txt"]>}, \texttt{<"hello", ["doc1.txt", "doc2.txt"]>}, \texttt{<"world", ["doc1.txt"]>} \\
+Reduce Output $\langle K_3, V_3 \rangle$ & \texttt{<Text word, Text "(doc, freq), ...">} \\
+Sample Final Output & \texttt{hadoop\quad (doc2.txt, 1)}, \quad \texttt{hello\quad (doc1.txt, 1), (doc2.txt, 1)}, \quad \texttt{world\quad (doc1.txt, 1)} \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Java Implementation (\texttt{InvertedIndex.java})}
+\lstinputlisting[style=javastyle,caption={InvertedIndex.java}]{InvertedIndex.java}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/term_03_InvertedIndex.png}
+  \caption{Task 3 (\texttt{InvertedIndex}) compilation, YARN execution counters, and \texttt{part-r-00000} output.}
+\end{figure}
+
+% ==================== 8. TASK 4 ====================
+\section{Task 4: Log File Analysis Pipeline}
+\textbf{Objective:} Parse Common Log Format (CLF) web server logs in a single MapReduce job to filter non-2XX error entries and aggregate URL counts plus monthly/hourly counts for 2022 using \texttt{MultipleOutputs}.
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Component} & \textbf{Description / Data Format} \\
+\midrule
+Sample Input (\texttt{access.log}) &
+  \texttt{10.223.157.186 - - [15/Jul/2022:14:58:59 -0700] "GET / HTTP/1.1" 403 202}\newline
+  \texttt{10.223.157.186 - - [15/Jul/2022:14:59:00 -0700] "GET /index.html HTTP/1.1" 200 1024} \\
+Map Task & Splits log line on quotes (\texttt{"}). Writes non-2XX entries directly via \texttt{MultipleOutputs} (\texttt{filtered}). Emits prefixed keys \texttt{URL:<path>}, \texttt{MONTH:<MMM-yyyy>}, and \texttt{HOUR:<HH>} (filtered to year 2022) with value \texttt{1}. \\
+Map Input $\langle K_1, V_1 \rangle$ & \texttt{<LongWritable offset, Text logLine>} \\
+Map Output $\langle K_2, V_2 \rangle$ & Side-output \texttt{filtered}: 403 line. Keyed output: \texttt{<"URL:/", 1>}, \texttt{<"URL:/index.html", 1>}, \texttt{<"MONTH:Jul-2022", 1>}, \texttt{<"HOUR:14", 1>} (twice each for month/hour). \\
+Reduce Task & Sums counts per prefixed key, strips the prefix, and routes output via \texttt{MultipleOutputs} into \texttt{url-r-00000}, \texttt{month-r-00000}, and \texttt{hour-r-00000}. \\
+Reduce Output $\langle K_3, V_3 \rangle$ &
+  \textbf{filtered:} \texttt{... "GET / HTTP/1.1" 403 202}\newline
+  \textbf{url:} \texttt{/\quad 1}, \quad \texttt{/index.html\quad 1}\newline
+  \textbf{month:} \texttt{Jul-2022\quad 2}\newline
+  \textbf{hour:} \texttt{03\quad 2} \textit{(JVM converts \texttt{14:58 -0700} to local IST \texttt{03:28 +0530})} \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Java Implementation (\texttt{LogParser.java})}
+\lstinputlisting[style=javastyle,caption={LogParser.java}]{LogParser.java}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/term_04_LogParser.png}
+  \caption{Task 4 (\texttt{LogParser}) compilation, YARN execution counters, and all 4 \texttt{MultipleOutputs} files.}
+\end{figure}
+
+% ==================== 9. ADDITIONAL QUESTIONS ====================
+\section{Answers to Additional Questions}
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Ignoring stop words in Word Count:} Load a stop-word list (e.g., \texttt{"the"}, \texttt{"and"}, \texttt{"is"}) into a \texttt{HashSet<String>} during \texttt{Mapper.setup()} (via Hadoop's Distributed Cache or job configuration). Before calling \texttt{context.write()}, lowercase each token and skip it if present in the stop-word set.
+  \item \textbf{Handling multiple input files in Inverted Index:} Pass the HDFS directory path (e.g., \texttt{/user/\$USER/inverted\_input}) to \texttt{FileInputFormat.addInputPath()} instead of a single file, and retrieve each line's origin filename inside the Mapper using \texttt{((FileSplit) context.getInputSplit()).getPath().getName()}.
+  \item \textbf{Single-job log aggregation:} Instead of launching separate jobs per metric, emit composite/prefixed keys (\texttt{URL:}, \texttt{MONTH:}, \texttt{HOUR:}) from one Mapper and demultiplex them in the Reducer using \texttt{MultipleOutputs} (already implemented in \texttt{LogParser.java} above).
+  \item \textbf{Data skew during log parsing:} Hot keys (e.g., \texttt{/index.html} or peak hours) overwhelm one reducer and create stragglers. Mitigate using: (a) a Combiner for local pre-aggregation, (b) key salting (appending a random bucket suffix in phase 1 and merging in phase 2), or (c) a custom Partitioner to spread hot keys evenly.
+  \item \textbf{Average response size per URL:} Parse the trailing byte-count field from each CLF entry and emit \texttt{<URL, "bytes,1">} (or a custom \texttt{Writable} holding \texttt{(sumBytes, count)}). Use a Combiner to sum both fields locally, then compute \texttt{sumBytes / (double) count} in the Reducer.
+\end{enumerate}
+
+% ==================== 10. BEST PRACTICES & OUTCOMES ====================
+\section{Best Practices Followed}
+\begin{itemize}[leftmargin=1.5em]
+  \item Pinned Java 11 (\texttt{/opt/jdk11}) explicitly for both Hadoop runtime and \texttt{javac}/\texttt{jar} compilation to avoid incompatibility with system JDK 21/25.
+  \item Applied \texttt{Combiner} classes where reduction is associative and commutative (\texttt{WordCount}, \texttt{FirstCharCount}) to reduce shuffle traffic.
+  \item Validated inputs against blank/malformed lines and wrapped timestamp parsing in \texttt{try--catch} to prevent job failure on dirty log entries.
+  \item Consolidated four separate log analytics outputs into a single MapReduce pass using \texttt{MultipleOutputs} and prefixed keys.
+  \item Reused \texttt{Text} and \texttt{IntWritable} instance fields inside mappers/reducers to minimize garbage-collection pressure.
+  \item Automated setup, compilation, HDFS staging, and job execution in \texttt{run\_exp1.sh} for reproducible execution.
+\end{itemize}
+
+\section{Learning Outcomes}
+\begin{itemize}[leftmargin=1.5em]
+  \item Configured pseudo-distributed Hadoop 3.3.6 XML files, passwordless SSH, and Java 11 toolchain integration.
+  \item Mastered HDFS storage commands for uploading, inspecting, managing, and retrieving distributed datasets.
+  \item Developed, compiled, packaged, and reasoned through MapReduce jobs spanning tokenization, key transformation, multi-file inverted indexing, and multi-output CLF log analytics.
+  \item Identified performance and correctness trade-offs including key-space cardinality, data skew mitigation, and single-pass multi-metric aggregation.
+\end{itemize}
+
+\end{document}

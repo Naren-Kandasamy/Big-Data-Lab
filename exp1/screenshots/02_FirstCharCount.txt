@@ -1,0 +1,96 @@
+$ /opt/jdk11/bin/javac -classpath $(hadoop classpath) -d FirstCharCount_classes FirstCharCount.java
+$ /opt/jdk11/bin/jar -cvf firstchar.jar -C FirstCharCount_classes/ .
+added manifest
+adding: FirstCharCount.class(in = 1537) (out= 834)(deflated 45%)
+adding: FirstCharCount$IntSumReducer.class(in = 1770) (out= 754)(deflated 57%)
+adding: FirstCharCount$FirstCharMapper.class(in = 1969) (out= 865)(deflated 56%)
+
+$ hadoop jar firstchar.jar FirstCharCount /user/nkandasamy/input.txt /user/nkandasamy/firstchar_output
+2026-12-28 21:58:39,657 INFO client.DefaultNoHARMFailoverProxyProvider: Connecting to ResourceManager at localhost/127.0.0.1:8032
+2026-12-28 21:58:39,954 WARN mapreduce.JobResourceUploader: Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+2026-12-28 21:58:39,982 INFO mapreduce.JobResourceUploader: Disabling Erasure Coding for path: /tmp/hadoop-yarn/staging/nkandasamy/.staging/job_1798475279125_0002
+2026-12-28 21:58:40,214 INFO input.FileInputFormat: Total input files to process : 1
+2026-12-28 21:58:40,281 INFO mapreduce.JobSubmitter: number of splits:1
+2026-12-28 21:58:40,441 INFO mapreduce.JobSubmitter: Submitting tokens for job: job_1798475279125_0002
+2026-12-28 21:58:40,441 INFO mapreduce.JobSubmitter: Executing with tokens: []
+2026-12-28 21:58:40,614 INFO conf.Configuration: resource-types.xml not found
+2026-12-28 21:58:40,615 INFO resource.ResourceUtils: Unable to find 'resource-types.xml'.
+2026-12-28 21:58:40,677 INFO impl.YarnClientImpl: Submitted application application_1798475279125_0002
+2026-12-28 21:58:40,708 INFO mapreduce.Job: The url to track the job: http://fedora:8088/proxy/application_1798475279125_0002/
+2026-12-28 21:58:40,709 INFO mapreduce.Job: Running job: job_1798475279125_0002
+2026-12-28 21:58:46,820 INFO mapreduce.Job: Job job_1798475279125_0002 running in uber mode : false
+2026-12-28 21:58:46,821 INFO mapreduce.Job:  map 0% reduce 0%
+2026-12-28 21:58:51,878 INFO mapreduce.Job:  map 100% reduce 0%
+2026-12-28 21:58:55,904 INFO mapreduce.Job:  map 100% reduce 100%
+2026-12-28 21:58:56,918 INFO mapreduce.Job: Job job_1798475279125_0002 completed successfully
+2026-12-28 21:58:56,996 INFO mapreduce.Job: Counters: 54
+	File System Counters
+		FILE: Number of bytes read=22
+		FILE: Number of bytes written=552375
+		FILE: Number of read operations=0
+		FILE: Number of large read operations=0
+		FILE: Number of write operations=0
+		HDFS: Number of bytes read=137
+		HDFS: Number of bytes written=8
+		HDFS: Number of read operations=8
+		HDFS: Number of large read operations=0
+		HDFS: Number of write operations=2
+		HDFS: Number of bytes read erasure-coded=0
+	Job Counters 
+		Launched map tasks=1
+		Launched reduce tasks=1
+		Data-local map tasks=1
+		Total time spent by all maps in occupied slots (ms)=2338
+		Total time spent by all reduces in occupied slots (ms)=2276
+		Total time spent by all map tasks (ms)=2338
+		Total time spent by all reduce tasks (ms)=2276
+		Total vcore-milliseconds taken by all map tasks=2338
+		Total vcore-milliseconds taken by all reduce tasks=2276
+		Total megabyte-milliseconds taken by all map tasks=2394112
+		Total megabyte-milliseconds taken by all reduce tasks=2330624
+	Map-Reduce Framework
+		Map input records=1
+		Map output records=4
+		Map output bytes=24
+		Map output materialized bytes=22
+		Input split bytes=112
+		Combine input records=4
+		Combine output records=2
+		Reduce input groups=2
+		Reduce shuffle bytes=22
+		Reduce input records=2
+		Reduce output records=2
+		Spilled Records=4
+		Shuffled Maps =1
+		Failed Shuffles=0
+		Merged Map outputs=1
+		GC time elapsed (ms)=22
+		CPU time spent (ms)=1250
+		Physical memory (bytes) snapshot=601403392
+		Virtual memory (bytes) snapshot=6495862784
+		Total committed heap usage (bytes)=503316480
+		Peak Map Physical memory (bytes)=338075648
+		Peak Map Virtual memory (bytes)=3241500672
+		Peak Reduce Physical memory (bytes)=263327744
+		Peak Reduce Virtual memory (bytes)=3254362112
+	Shuffle Errors
+		BAD_ID=0
+		CONNECTION=0
+		IO_ERROR=0
+		WRONG_LENGTH=0
+		WRONG_MAP=0
+		WRONG_REDUCE=0
+	File Input Format Counters 
+		Bytes Read=25
+	File Output Format Counters 
+		Bytes Written=8
+
+$ hdfs dfs -ls /user/nkandasamy/firstchar_output
+Found 2 items
+-rw-r--r--   1 nkandasamy supergroup          0 2026-12-28 21:58 /user/nkandasamy/firstchar_output/_SUCCESS
+-rw-r--r--   1 nkandasamy supergroup          8 2026-12-28 21:58 /user/nkandasamy/firstchar_output/part-r-00000
+
+$ hdfs dfs -cat /user/nkandasamy/firstchar_output/part-r-00000
+h	3
+w	1
+

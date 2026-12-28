@@ -1,0 +1,111 @@
+$ /opt/jdk11/bin/javac -classpath $(hadoop classpath) -d LogParser_classes LogParser.java
+Note: /tmp/exp1_work/LogParser.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+$ /opt/jdk11/bin/jar -cvf logparser.jar -C LogParser_classes/ .
+added manifest
+adding: LogParser.class(in = 1818) (out= 931)(deflated 48%)
+adding: LogParser$LogReducer.class(in = 3006) (out= 1187)(deflated 60%)
+adding: LogParser$LogMapper.class(in = 4032) (out= 1778)(deflated 55%)
+
+$ hadoop jar logparser.jar LogParser /user/nkandasamy/access.log /user/nkandasamy/log_output
+2026-12-28 21:59:30,637 INFO client.DefaultNoHARMFailoverProxyProvider: Connecting to ResourceManager at localhost/127.0.0.1:8032
+2026-12-28 21:59:30,936 WARN mapreduce.JobResourceUploader: Hadoop command-line option parsing not performed. Implement the Tool interface and execute your application with ToolRunner to remedy this.
+2026-12-28 21:59:30,965 INFO mapreduce.JobResourceUploader: Disabling Erasure Coding for path: /tmp/hadoop-yarn/staging/nkandasamy/.staging/job_1798475279125_0004
+2026-12-28 21:59:31,211 INFO input.FileInputFormat: Total input files to process : 1
+2026-12-28 21:59:31,280 INFO mapreduce.JobSubmitter: number of splits:1
+2026-12-28 21:59:31,474 INFO mapreduce.JobSubmitter: Submitting tokens for job: job_1798475279125_0004
+2026-12-28 21:59:31,474 INFO mapreduce.JobSubmitter: Executing with tokens: []
+2026-12-28 21:59:31,641 INFO conf.Configuration: resource-types.xml not found
+2026-12-28 21:59:31,641 INFO resource.ResourceUtils: Unable to find 'resource-types.xml'.
+2026-12-28 21:59:31,701 INFO impl.YarnClientImpl: Submitted application application_1798475279125_0004
+2026-12-28 21:59:31,735 INFO mapreduce.Job: The url to track the job: http://fedora:8088/proxy/application_1798475279125_0004/
+2026-12-28 21:59:31,736 INFO mapreduce.Job: Running job: job_1798475279125_0004
+2026-12-28 21:59:37,830 INFO mapreduce.Job: Job job_1798475279125_0004 running in uber mode : false
+2026-12-28 21:59:37,831 INFO mapreduce.Job:  map 0% reduce 0%
+2026-12-28 21:59:41,886 INFO mapreduce.Job:  map 100% reduce 0%
+2026-12-28 21:59:46,918 INFO mapreduce.Job:  map 100% reduce 100%
+2026-12-28 21:59:46,929 INFO mapreduce.Job: Job job_1798475279125_0004 completed successfully
+2026-12-28 21:59:47,006 INFO mapreduce.Job: Counters: 54
+	File System Counters
+		FILE: Number of bytes read=110
+		FILE: Number of bytes written=557617
+		FILE: Number of read operations=0
+		FILE: Number of large read operations=0
+		FILE: Number of write operations=0
+		HDFS: Number of bytes read=270
+		HDFS: Number of bytes written=108
+		HDFS: Number of read operations=15
+		HDFS: Number of large read operations=0
+		HDFS: Number of write operations=10
+		HDFS: Number of bytes read erasure-coded=0
+	Job Counters 
+		Launched map tasks=1
+		Launched reduce tasks=1
+		Data-local map tasks=1
+		Total time spent by all maps in occupied slots (ms)=2371
+		Total time spent by all reduces in occupied slots (ms)=2270
+		Total time spent by all map tasks (ms)=2371
+		Total time spent by all reduce tasks (ms)=2270
+		Total vcore-milliseconds taken by all map tasks=2371
+		Total vcore-milliseconds taken by all reduce tasks=2270
+		Total megabyte-milliseconds taken by all map tasks=2427904
+		Total megabyte-milliseconds taken by all reduce tasks=2324480
+	Map-Reduce Framework
+		Map input records=2
+		Map output records=6
+		Map output bytes=92
+		Map output materialized bytes=110
+		Input split bytes=113
+		Combine input records=0
+		Combine output records=0
+		Reduce input groups=4
+		Reduce shuffle bytes=110
+		Reduce input records=6
+		Reduce output records=0
+		Spilled Records=12
+		Shuffled Maps =1
+		Failed Shuffles=0
+		Merged Map outputs=1
+		GC time elapsed (ms)=18
+		CPU time spent (ms)=1630
+		Physical memory (bytes) snapshot=675794944
+		Virtual memory (bytes) snapshot=6508990464
+		Total committed heap usage (bytes)=503316480
+		Peak Map Physical memory (bytes)=379904000
+		Peak Map Virtual memory (bytes)=3248152576
+		Peak Reduce Physical memory (bytes)=295890944
+		Peak Reduce Virtual memory (bytes)=3260837888
+	Shuffle Errors
+		BAD_ID=0
+		CONNECTION=0
+		IO_ERROR=0
+		WRONG_LENGTH=0
+		WRONG_MAP=0
+		WRONG_REDUCE=0
+	File Input Format Counters 
+		Bytes Read=157
+	File Output Format Counters 
+		Bytes Written=0
+
+$ hdfs dfs -ls /user/nkandasamy/log_output
+Found 6 items
+-rw-r--r--   1 nkandasamy supergroup          0 2026-12-28 21:59 /user/nkandasamy/log_output/_SUCCESS
+-rw-r--r--   1 nkandasamy supergroup         74 2026-12-28 21:59 /user/nkandasamy/log_output/filtered-m-00000
+-rw-r--r--   1 nkandasamy supergroup          5 2026-12-28 21:59 /user/nkandasamy/log_output/hour-r-00000
+-rw-r--r--   1 nkandasamy supergroup         11 2026-12-28 21:59 /user/nkandasamy/log_output/month-r-00000
+-rw-r--r--   1 nkandasamy supergroup          0 2026-12-28 21:59 /user/nkandasamy/log_output/part-r-00000
+-rw-r--r--   1 nkandasamy supergroup         18 2026-12-28 21:59 /user/nkandasamy/log_output/url-r-00000
+
+$ hdfs dfs -cat /user/nkandasamy/log_output/filtered-m-00000
+10.223.157.186 - - [15/Jul/2022:14:58:59 -0700] "GET / HTTP/1.1" 403 202	
+
+$ hdfs dfs -cat /user/nkandasamy/log_output/url-r-00000
+/	1
+/index.html	1
+
+$ hdfs dfs -cat /user/nkandasamy/log_output/month-r-00000
+Jul-2022	2
+
+$ hdfs dfs -cat /user/nkandasamy/log_output/hour-r-00000
+03	2
+

@@ -1,0 +1,236 @@
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/12/29 14:20:22 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+[Stage 1:>                                                          (0 + 4) / 4]                                                                                [Stage 3:>                                                          (0 + 4) / 4]                                                                                ================================================================================
+ICS1612 BIG DATA MANAGEMENT LAB - EXPERIMENT 3 (APACHE SPARK 3.4.1)
+Spark Version : 3.4.1 | Master: local[*] | Web UI: http://fedora:4040
+================================================================================
+
+================================================================================
+TASK 1.1 | QUESTION: Create a distributed RDD of integers [1..10] with 4 partitions and apply basic transformations.
+METHOD(S): parallelize() [creation], map(), filter(), distinct() [transformations - lazy]
+--------------------------------------------------------------------------------
+RDD Type        : <class 'pyspark.rdd.RDD'>
+Partition Count : 4
+Original RDD    : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+Doubled (map)   : [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]
+Even (filter)   : [2, 4, 6, 8, 10]
+Unique x%3      : [0, 1, 2]
+
+================================================================================
+TASK 1.2 | QUESTION: Trigger computation on the even numbers RDD using core Spark Actions.
+METHOD(S): collect(), count(), first(), take(n), reduce(), takeOrdered(n) [actions]
+--------------------------------------------------------------------------------
+count()         : 5
+first()         : 2
+take(3)         : [2, 4, 6]
+reduce(sum)     : 30
+takeOrdered(3)  : [10, 8, 6]
+
+================================================================================
+TASK 2 | QUESTION: Read words.txt as an RDD and count the frequency of each word (case-sensitive).
+METHOD(S): textFile() [creation], flatMap(), map(), reduceByKey(), sortBy() [transformations], collect()/count()/first()/take() [actions]
+--------------------------------------------------------------------------------
+Input Lines       : 4
+Total Tokens      : 10
+Unique Words      : 6
+Most Frequent     : ('Spark', 3)
+Top 3 Words       : [('Spark', 3), ('Hello', 2), ('is', 2)]
+All Word Counts   : [('Spark', 3), ('Hello', 2), ('is', 2), ('fast', 1), ('great', 1), ('world', 1)]
+
+================================================================================
+TASK 3.1 | QUESTION: Convert the word-count RDD into a DataFrame and inspect its schema.
+METHOD(S): toDF(), printSchema(), show()
+--------------------------------------------------------------------------------
+root
+ |-- word: string (nullable = true)
+ |-- count: long (nullable = true)
+
++-----+-----+
+| word|count|
++-----+-----+
+|Spark|    3|
+|Hello|    2|
+|   is|    2|
+| fast|    1|
+|great|    1|
+|world|    1|
++-----+-----+
+
+
+================================================================================
+TASK 3.2 | QUESTION: Load students.csv with inferred schema and remove rows with NULL marks.
+METHOD(S): spark.read.csv(header=True, inferSchema=True), printSchema(), dropna(), show()
+--------------------------------------------------------------------------------
+Raw Dataset (note NULL marks for id=5, Esha):
+root
+ |-- id: integer (nullable = true)
+ |-- name: string (nullable = true)
+ |-- department: string (nullable = true)
+ |-- marks: integer (nullable = true)
+ |-- age: integer (nullable = true)
+
++---+------+----------+-----+---+
+| id|  name|department|marks|age|
++---+------+----------+-----+---+
+|  1|  Arun|       CSE|   85| 20|
+|  2|  Bala|       EEE|   78| 21|
+|  3|Charan|       CSE|   92| 22|
+|  4| Divya|      MECH|   65| 21|
+|  5|  Esha|       EEE| null| 20|
+|  6|Farooq|       CSE|   70| 22|
++---+------+----------+-----+---+
+
+Cleaned Dataset after dropna(subset=['marks']):
++---+------+----------+-----+---+
+| id|  name|department|marks|age|
++---+------+----------+-----+---+
+|  1|  Arun|       CSE|   85| 20|
+|  2|  Bala|       EEE|   78| 21|
+|  3|Charan|       CSE|   92| 22|
+|  4| Divya|      MECH|   65| 21|
+|  6|Farooq|       CSE|   70| 22|
++---+------+----------+-----+---+
+
+
+================================================================================
+TASK 3.3 | QUESTION: Select columns, filter high scorers (>=80), and add a computed Grade column.
+METHOD(S): select(), filter()/where(), withColumn(), orderBy()
+--------------------------------------------------------------------------------
+All Students with Derived Grade (sorted by marks DESC):
++---+------+----------+-----+-----+
+| id|  name|department|marks|grade|
++---+------+----------+-----+-----+
+|  3|Charan|       CSE|   92|   A+|
+|  1|  Arun|       CSE|   85|    A|
+|  2|  Bala|       EEE|   78|    B|
+|  6|Farooq|       CSE|   70|    B|
+|  4| Divya|      MECH|   65|    C|
++---+------+----------+-----+-----+
+
+High Scorers (marks >= 80) via filter():
++---+------+----------+-----+-----+
+| id|  name|department|marks|grade|
++---+------+----------+-----+-----+
+|  3|Charan|       CSE|   92|   A+|
+|  1|  Arun|       CSE|   85|    A|
++---+------+----------+-----+-----+
+
+
+================================================================================
+TASK 3.4 | QUESTION: Compute department-wise count, sum, average, min, and max marks using DataFrame API.
+METHOD(S): groupBy(), agg(count, sum, avg, min, max), round(), orderBy()
+--------------------------------------------------------------------------------
++----------+-------------+-----------+---------+---------+---------+
+|department|student_count|total_marks|avg_marks|min_marks|max_marks|
++----------+-------------+-----------+---------+---------+---------+
+|       CSE|            3|        247|    82.33|       70|       92|
+|       EEE|            1|         78|     78.0|       78|       78|
+|      MECH|            1|         65|     65.0|       65|       65|
++----------+-------------+-----------+---------+---------+---------+
+
+
+================================================================================
+TASK 3.5 | QUESTION: Rank employees within each department by salary descending using Window Functions.
+METHOD(S): Window.partitionBy().orderBy(), rank(), dense_rank(), row_number()
+--------------------------------------------------------------------------------
++---+-------+---+-----------+------+-------+------------+------------------+---------------+
+| id|   name|age| department|salary|country|rank_in_dept|dense_rank_in_dept|row_num_in_dept|
++---+-------+---+-----------+------+-------+------------+------------------+---------------+
+|  3|Charlie| 45|Engineering|110000|    USA|           1|                 1|              1|
+|  1|  Alice| 34|Engineering| 80000|    USA|           2|                 2|              2|
+|  4|  David| 31|  Marketing| 72000|    USA|           1|                 1|              1|
+|  2|    Bob| 28|  Marketing| 65000| Canada|           2|                 2|              2|
+|  5|    Eve| 38|      Sales| 95000|     UK|           1|                 1|              1|
++---+-------+---+-----------+------+-------+------------+------------------+---------------+
+
+
+================================================================================
+TASK 4.1 | QUESTION: Register cleaned students DataFrame as a temporary SQL view and query all records.
+METHOD(S): createOrReplaceTempView(), spark.sql('SELECT * FROM students')
+--------------------------------------------------------------------------------
++---+------+----------+-----+---+
+| id|  name|department|marks|age|
++---+------+----------+-----+---+
+|  1|  Arun|       CSE|   85| 20|
+|  2|  Bala|       EEE|   78| 21|
+|  3|Charan|       CSE|   92| 22|
+|  4| Divya|      MECH|   65| 21|
+|  6|Farooq|       CSE|   70| 22|
++---+------+----------+-----+---+
+
+
+================================================================================
+TASK 4.2 | QUESTION: Calculate overall count, total, average, min, and max marks using SparkSQL.
+METHOD(S): spark.sql() with COUNT, SUM, AVG, MIN, MAX
+--------------------------------------------------------------------------------
++--------------+-----------+-------------+---------+---------+
+|total_students|total_marks|average_marks|min_marks|max_marks|
++--------------+-----------+-------------+---------+---------+
+|             5|        390|         78.0|       65|       92|
++--------------+-----------+-------------+---------+---------+
+
+
+================================================================================
+[Stage 79:>                                                         (0 + 1) / 1]                                                                                TASK 4.3 | QUESTION: Compute department-wise average marks and filter departments with avg >= 75.
+METHOD(S): spark.sql() with GROUP BY, HAVING, ORDER BY
+--------------------------------------------------------------------------------
+All Departments:
++----------+-------------+---------+
+|department|student_count|avg_marks|
++----------+-------------+---------+
+|       CSE|            3|    82.33|
+|       EEE|            1|     78.0|
+|      MECH|            1|     65.0|
++----------+-------------+---------+
+
+Filtered Departments (HAVING AVG(marks) >= 75):
++----------+---------+
+|department|avg_marks|
++----------+---------+
+|       CSE|    82.33|
+|       EEE|     78.0|
++----------+---------+
+
+
+================================================================================
+TASK 4.4 | QUESTION: Find the top-paid employee in each department using a SparkSQL Window query.
+METHOD(S): spark.sql() with ROW_NUMBER() OVER (PARTITION BY department ORDER BY salary DESC)
+--------------------------------------------------------------------------------
++---+-------+-----------+------+-------+
+| id|   name| department|salary|country|
++---+-------+-----------+------+-------+
+|  3|Charlie|Engineering|110000|    USA|
+|  4|  David|  Marketing| 72000|    USA|
+|  5|    Eve|      Sales| 95000|     UK|
++---+-------+-----------+------+-------+
+
+
+================================================================================
+TASK 5 | QUESTION: Save experiment results into multiple file formats: JSON, Parquet, CSV, ORC, and Text.
+METHOD(S): df.write.mode('overwrite').json()/parquet()/csv()/orc(), rdd.saveAsTextFile()
+--------------------------------------------------------------------------------
+Saved Output Directories:
+  - JSON    : output/dept_summary_json/ (1 part file, 312 bytes)
+  - Parquet : output/dept_summary_parquet/ (1 part file, 1860 bytes)
+  - CSV     : output/dept_summary_csv/ (1 part file, 130 bytes)
+  - ORC     : output/dept_summary_orc/ (1 part file, 854 bytes)
+  - Text    : output/wordcount_text/ (1 part file, 44 bytes)
+
+Read-back Verification (Parquet):
++----------+-------------+-----------+---------+---------+---------+
+|department|student_count|total_marks|avg_marks|min_marks|max_marks|
++----------+-------------+-----------+---------+---------+---------+
+|       CSE|            3|        247|    82.33|       70|       92|
+|       EEE|            1|         78|     78.0|       78|       78|
+|      MECH|            1|         65|     65.0|       65|       65|
++----------+-------------+-----------+---------+---------+---------+
+
+Read-back Verification (JSON):
+{"department":"CSE","student_count":3,"total_marks":247,"avg_marks":82.33,"min_marks":70,"max_marks":92}
+{"department":"EEE","student_count":1,"total_marks":78,"avg_marks":78.0,"min_marks":78,"max_marks":78}
+{"department":"MECH","student_count":1,"total_marks":65,"avg_marks":65.0,"min_marks":65,"max_marks":65}
+
+Holding Spark Web UI open at http://fedora:4040 for 40s...
+
+=== ALL EXP 3 TASKS (1-5) COMPLETED SUCCESSFULLY ===

@@ -38,7 +38,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \lhead{\small\textbf{ICS1612} -- Big Data Management Laboratory}
-\rhead{\small Ex. 3: Apache Spark \& SparkSQL}
+\rhead{\small Ex. 3: Apache Spark (RDD, DataFrames, SparkSQL \& Formats)}
 \cfoot{\small Page \thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 
@@ -93,7 +93,7 @@
   \vspace{0.4cm}
   {\LARGE\bfseries Experiment 3\par}
   \vspace{0.3cm}
-  {\Large Data Cleaning, SparkSQL, Aggregation, and Window Functions with Apache Spark 3.4.1\par}
+  {\Large Apache Spark 3.4.1: RDD Transformations \& Actions, DataFrames, SparkSQL, and Multi-Format Output Storage\par}
   \vspace{0.5cm}
   {\color{primary}\rule{\textwidth}{1.5pt}\par}
   \vfill
@@ -116,12 +116,11 @@
 % ==================== 1. OBJECTIVES ====================
 \section{Learning Objectives}
 \begin{itemize}[leftmargin=1.5em]
-  \item Install and configure Apache Spark 3.4.1 with OpenJDK 11 and an isolated Python 3.10 virtual environment.
-  \item Load structured CSV datasets into PySpark DataFrames with automatic schema inference.
-  \item Perform data cleaning and preprocessing (removing records containing \texttt{NULL} values).
-  \item Register DataFrames as temporary SQL views and execute SparkSQL queries for filtering, statistics, and grouping.
-  \item Compare SparkSQL aggregations with equivalent PySpark DataFrame API transformations.
-  \item Apply Window Functions (\texttt{rank}, \texttt{row\_number}) to rank records within partitioned groups without collapsing rows.
+  \item Install and configure Apache Spark 3.4.1 with OpenJDK 11 in an isolated Python 3.10 virtual environment.
+  \item Master core RDD creation (\texttt{parallelize}, \texttt{textFile}), lazy transformations (\texttt{map}, \texttt{filter}, \texttt{flatMap}, \texttt{distinct}, \texttt{reduceByKey}, \texttt{sortBy}), and eager actions (\texttt{collect}, \texttt{count}, \texttt{first}, \texttt{take}, \texttt{reduce}, \texttt{takeOrdered}).
+  \item Build structured pipelines with the PySpark DataFrames API (\texttt{toDF}, \texttt{read.csv}, \texttt{dropna}, \texttt{select}, \texttt{filter}, \texttt{withColumn}, \texttt{groupBy}/\texttt{agg}, and Window Functions).
+  \item Execute analytical SQL queries via SparkSQL temporary views including aggregations, \texttt{HAVING}, and \texttt{ROW\_NUMBER()} window ranking.
+  \item Persist analytical results in multiple storage formats (\textbf{JSON, Parquet, CSV, ORC, and plain Text}) and verify round-trip reads.
 \end{itemize}
 
 % ==================== 2. ARCHITECTURE ====================
@@ -129,32 +128,30 @@
 \begin{center}
 \begin{tikzpicture}[
   node distance=0.8cm and 1.1cm,
-  box/.style={draw=black, rounded corners=2pt, fill=codebg, align=center, font=\footnotesize, minimum width=2.7cm, minimum height=0.85cm},
+  box/.style={draw=black, rounded corners=2pt, fill=codebg, align=center, font=\footnotesize, minimum width=2.8cm, minimum height=0.85cm},
   master/.style={draw=black, thick, rounded corners=2pt, fill=black!8, align=center, font=\footnotesize\bfseries, minimum width=3.1cm, minimum height=0.95cm},
   arr/.style={-{Stealth[length=2.2mm]}, thick, color=black}
 ]
-  \node[box] (src) {CSV Input\\\scriptsize\texttt{students.csv}, \texttt{employees.csv}};
-  \node[master, right=1.0cm of src] (driver) {SparkSession (Driver)\\\scriptsize\normalfont Catalyst Optimizer, UI :4040};
-  \node[box, right=1.0cm of driver] (exec) {Local Executor (\texttt{local[*]})\\\scriptsize Partitioned Tasks};
-  \node[box, below=0.9cm of driver] (sql) {SparkSQL / DataFrame API\\\scriptsize\texttt{dropna}, \texttt{groupBy}, \texttt{Window}};
+  \node[box] (src) {Input Datasets\\\scriptsize\texttt{words.txt}, \texttt{students.csv}, \texttt{employees.csv}};
+  \node[master, right=0.8cm of src] (driver) {SparkSession (Driver)\\\scriptsize\normalfont Catalyst Optimizer, UI :4040};
+  \node[box, right=0.8cm of driver] (exec) {Output Formats\\\scriptsize JSON, Parquet, CSV, ORC, Text};
+  \node[box, below=0.85cm of driver] (api) {RDD / DataFrame / SparkSQL\\\scriptsize Transformations $\to$ Actions};
 
   \draw[arr] (src) -- (driver);
   \draw[arr] (driver) -- (exec);
-  \draw[arr] (sql) -- (driver);
+  \draw[arr] (api) -- (driver);
 \end{tikzpicture}
 \end{center}
 
 % ==================== 3. ENVIRONMENT SETUP ====================
 \section{Environment Setup \& Verification}
-To avoid conflicting with the system Python installation (\texttt{3.14.10}), Python \texttt{3.10.21} was installed via \texttt{uv} into a dedicated virtual environment (\texttt{\$HOME/spark-venv}) containing \texttt{pyspark==3.4.1} and \texttt{py4j==0.10.9.7}. \texttt{SPARK\_HOME} (\texttt{\$HOME/spark}) points to Spark 3.4.1 (Scala \texttt{2.12.17}, Hadoop 3), paired with Temurin OpenJDK \texttt{11.0.30} (\texttt{/opt/jdk11}).
-
 \begin{lstlisting}[style=bashstyle]
-# Activate isolated environment and run Experiment 3
+# Activate isolated Python 3.10 + Spark 3.4.1 environment and run all 5 tasks
 source "$HOME/spark-env.sh"
 bash run_exp3_ubuntu.sh
 
-# Keep Spark Web UI open at http://localhost:4040 for inspection
-SPARK_UI_HOLD_SECONDS=60 bash run_exp3_ubuntu.sh
+# Keep Spark Web UI open at http://localhost:4040 for review
+SPARK_UI_HOLD_SECONDS=120 bash run_exp3_ubuntu.sh
 \end{lstlisting}
 
 \begin{figure}[htbp]
@@ -163,81 +160,90 @@ SPARK_UI_HOLD_SECONDS=60 bash run_exp3_ubuntu.sh
   \caption{Verified OpenJDK 11.0.30, Python 3.10.21, Apache Spark 3.4.1, and project files.}
 \end{figure}
 
-% ==================== 4. DATASETS ====================
-\section{Datasets Used}
-\subsection{\texttt{students.csv}}
-\begin{tabular}{@{}rllrr@{}}
+% ==================== 4. TASK SUMMARY MATRIX ====================
+\section{Task \& Method Coverage Summary}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
 \toprule
-\textbf{id} & \textbf{name} & \textbf{department} & \textbf{marks} & \textbf{age} \\
+\textbf{Task} & \textbf{API / Layer} & \textbf{Methods, Transformations \& Actions Used} \\
 \midrule
-1 & Arun & CSE & 85 & 20 \\
-2 & Bala & EEE & 78 & 21 \\
-3 & Charan & CSE & 92 & 22 \\
-4 & Divya & MECH & 65 & 21 \\
-5 & Esha & EEE & \textit{NULL} & 20 \\
-6 & Farooq & CSE & 70 & 22 \\
-\bottomrule
-\end{tabular}
-
-\subsection{\texttt{employees.csv} (Window Function Dataset)}
-\begin{tabular}{@{}rlrlrl@{}}
-\toprule
-\textbf{id} & \textbf{name} & \textbf{age} & \textbf{department} & \textbf{salary} & \textbf{country} \\
-\midrule
-1 & Alice & 34 & Engineering & 80000 & USA \\
-2 & Bob & 28 & Marketing & 65000 & Canada \\
-3 & Charlie & 45 & Engineering & 110000 & USA \\
-4 & David & 31 & Marketing & 72000 & USA \\
-5 & Eve & 38 & Sales & 95000 & UK \\
-\bottomrule
-\end{tabular}
-
-% ==================== 5. IMPLEMENTATION ====================
-\section{PySpark Implementation (\texttt{exp3\_spark\_analysis.py})}
-\lstinputlisting[style=pythons,caption={exp3\_spark\_analysis.py}]{exp3_spark_analysis.py}
-
-% ==================== 6. EXECUTION OUTPUTS ====================
-\section{Summary of Verified Outputs}
-\begin{tabularx}{\textwidth}{@{}lX@{}}
-\toprule
-\textbf{Task} & \textbf{Verified Result} \\
-\midrule
-Task 1: Load \& Schema & 6 rows loaded; inferred types \texttt{id:int, name:string, department:string, marks:int, age:int}. \\
-Task 2: Data Cleaning & Row \texttt{id=5 (Esha)} with \texttt{NULL} marks removed; 5 valid records remain. \\
-Task 3--4: SparkSQL View & Registered temp view \texttt{students}; \texttt{SELECT * FROM students} returns 5 rows. \\
-Task 5: Statistics & \texttt{total\_students = 5}, \texttt{total\_marks = 390}, \texttt{average\_marks = 78.0}. \\
-Task 6: Dept Avg (SQL) & CSE: \texttt{82.33} (3), EEE: \texttt{78.0} (1), MECH: \texttt{65.0} (1). \\
-Task 7: DataFrame API & Matches SQL exactly (\texttt{82.33333333333333}, \texttt{78.0}, \texttt{65.0}) with counts 3, 1, 1. \\
-Task 8: Window Rank & Engineering: Charlie (110000, rank 1), Alice (80000, rank 2); Marketing: David (72000, rank 1), Bob (65000, rank 2); Sales: Eve (95000, rank 1). \\
+Task 1 & RDD (Numeric) & \texttt{parallelize}, \texttt{map}, \texttt{filter}, \texttt{distinct}; actions: \texttt{collect}, \texttt{count}, \texttt{first}, \texttt{take}, \texttt{reduce}, \texttt{takeOrdered}. \\
+Task 2 & RDD (Word Count) & \texttt{textFile}, \texttt{flatMap}, \texttt{map}, \texttt{reduceByKey}, \texttt{sortBy}; actions: \texttt{count}, \texttt{first}, \texttt{take}, \texttt{collect}. \\
+Task 3 & DataFrames API & \texttt{toDF}, \texttt{read.csv}, \texttt{printSchema}, \texttt{show}, \texttt{dropna}, \texttt{withColumn}, \texttt{when}, \texttt{select}, \texttt{filter}, \texttt{orderBy}, \texttt{groupBy}/\texttt{agg} (\texttt{count}, \texttt{sum}, \texttt{avg}, \texttt{min}, \texttt{max}), \texttt{Window} (\texttt{rank}, \texttt{dense\_rank}, \texttt{row\_number}). \\
+Task 4 & SparkSQL & \texttt{createOrReplaceTempView}, \texttt{SELECT *}, \texttt{COUNT/SUM/AVG/MIN/MAX}, \texttt{GROUP BY}, \texttt{HAVING}, \texttt{ROW\_NUMBER() OVER (...)}. \\
+Task 5 & Multi-Format Export & \texttt{df.write.json()}, \texttt{.parquet()}, \texttt{.csv()}, \texttt{.orc()}, \texttt{rdd.saveAsTextFile()}, plus Parquet \& JSON read-back verification. \\
 \bottomrule
 \end{tabularx}
 
-\noindent\textit{Note:} In the DataFrame API task, the handout snippet contained a duplicate Python dictionary key (\texttt{\{"marks":"avg", "marks":"count"\}}), which silently overwrote \texttt{avg} with \texttt{count}. In \texttt{exp3\_spark\_analysis.py}, both \texttt{count("marks")} and \texttt{avg("marks")} are passed as explicit Column expressions to \texttt{agg()} so both metrics are computed accurately.
+% ==================== 5. DATASETS ====================
+\section{Datasets Used}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{\texttt{words.txt}:} 4 lines (\textit{Hello world / Hello Spark / Spark is great / Spark is fast}).
+  \item \textbf{\texttt{students.csv}:} 6 rows (\texttt{id,name,department,marks,age}), including row \texttt{5,Esha,EEE,,20} with \texttt{NULL} marks for cleaning.
+  \item \textbf{\texttt{employees.csv}:} 5 rows (\texttt{id,name,age,department,salary,country}) across Engineering, Marketing, and Sales for Window ranking.
+\end{itemize}
 
+% ==================== 6. ANNOTATED SOURCE CODE ====================
+\section{Annotated PySpark Code (\texttt{exp3\_spark\_analysis.py})}
+\lstinputlisting[style=pythons,caption={exp3\_spark\_analysis.py (annotated with task questions and methods)}]{exp3_spark_analysis.py}
+
+% ==================== 7. PER-TASK TERMINAL SCREENSHOTS ====================
+\section{Verified Outputs (Question, Method \& Answer per Screenshot)}
+
+\subsection{Tasks 1 \& 2 -- RDD Transformations, Actions \& Word Count}
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.96\textwidth]{screenshots/term_01_exp3_part1.png}
-  \caption{Terminal output: Tasks 1--5 (CSV import, schema inference, NULL cleaning, SparkSQL view and statistics).}
+  \includegraphics[width=0.96\textwidth]{screenshots/term_01_rdd_tasks1_2.png}
+  \caption{Tasks 1.1, 1.2, and 2: RDD creation, transformations, actions, and Word Count output.}
 \end{figure}
 
+\subsection{Task 3 -- Spark DataFrames API \& Window Functions}
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.96\textwidth]{screenshots/term_02_exp3_part2.png}
-  \caption{Terminal output: Tasks 6--8 (SparkSQL grouping, DataFrame API aggregations, and Window Functions).}
+  \includegraphics[width=0.94\textwidth]{screenshots/term_02_dataframes_task3.png}
+  \caption{Tasks 3.1--3.5: \texttt{toDF}, CSV import, NULL cleaning, derived grade, filtering, aggregations, and Window ranking.}
 \end{figure}
 
-% ==================== 7. SPARK WEB UI ====================
+\subsection{Task 4 -- SparkSQL Temporary Views \& Queries}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{screenshots/term_03_sparksql_task4.png}
+  \caption{Tasks 4.1--4.4: Temporary SQL views, overall stats, \texttt{GROUP BY / HAVING}, and SQL \texttt{ROW\_NUMBER()} ranking.}
+\end{figure}
+
+\subsection{Task 5 (Additional) -- Saving Results in Multiple File Formats}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/term_04_formats_task5.png}
+  \caption{Task 5: Exported JSON, Parquet, CSV, ORC, and plain Text outputs with Parquet and JSON read-back verification.}
+\end{figure}
+
+\begin{center}
+\begin{tabular}{@{}llr@{}}
+\toprule
+\textbf{Format} & \textbf{Output Directory} & \textbf{Part File Size} \\
+\midrule
+JSON & \texttt{output/dept\_summary\_json/} & 312 bytes \\
+Parquet (Snappy) & \texttt{output/dept\_summary\_parquet/} & 1,860 bytes \\
+CSV (with header) & \texttt{output/dept\_summary\_csv/} & 130 bytes \\
+ORC (Snappy) & \texttt{output/dept\_summary\_orc/} & 854 bytes \\
+Plain Text (RDD) & \texttt{output/wordcount\_text/} & 44 bytes \\
+\bottomrule
+\end{tabular}
+\end{center}
+\noindent\textit{Note:} Avro requires the external \texttt{spark-avro} JAR from Maven Central (not bundled in Spark 3.4.1 by default); all 5 built-in formats above run completely offline.
+
+% ==================== 8. SPARK WEB UI ====================
 \section{Apache Spark Web UI (\texttt{http://localhost:4040})}
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.96\textwidth]{screenshots/ui_spark_jobs.png}
-  \caption{Spark 3.4.1 Jobs UI showing all 17 completed jobs for \texttt{ICS1612\_Exp3\_ApacheSpark}.}
+  \caption{Spark 3.4.1 Jobs UI showing completed jobs for \texttt{ICS1612\_Exp3\_ApacheSpark\_Complete}.}
 \end{figure}
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.96\textwidth]{screenshots/ui_spark_sql.png}
-  \caption{Spark SQL / DataFrame UI showing 11 completed queries including temp view creation and aggregations.}
+  \caption{Spark SQL / DataFrame UI showing completed queries, reads, and multi-format writes.}
 \end{figure}
 
 \begin{figure}[htbp]
@@ -249,24 +255,25 @@ Task 8: Window Rank & Engineering: Charlie (110000, rank 1), Alice (80000, rank 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.96\textwidth]{screenshots/ui_spark_environment.png}
-  \caption{Spark Environment UI confirming Spark 3.4.1, Scala 2.12.17, and Java 11 runtime properties.}
+  \caption{Spark Environment UI confirming Spark 3.4.1, Scala 2.12.17, and OpenJDK 11 runtime properties.}
 \end{figure}
 
-% ==================== 8. BEST PRACTICES & OUTCOMES ====================
+% ==================== 9. BEST PRACTICES & OUTCOMES ====================
 \section{Best Practices Followed}
 \begin{itemize}[leftmargin=1.5em]
-  \item Isolated PySpark 3.4.1 inside a dedicated Python 3.10 virtual environment so global Python remains untouched.
-  \item Pinned Java 11 (\texttt{/opt/jdk11}) explicitly for Spark 3.4.1 compatibility.
+  \item Isolated PySpark 3.4.1 inside a Python 3.10 virtual environment with Java 11 (\texttt{/opt/jdk11}).
+  \item Printed explicit question banners, methods used, and clean outputs for every sub-task to make evaluation effortless.
+  \item Annotated every transformation, action, SQL query, and format export inline in \texttt{exp3\_spark\_analysis.py}.
   \item Fixed the duplicate-key aggregation dictionary bug using explicit \texttt{pyspark.sql.functions} expressions.
-  \item Built a portable Ubuntu/Fedora runner script (\texttt{run\_exp3\_ubuntu.sh}) with optional \texttt{SPARK\_UI\_HOLD\_SECONDS} for live UI inspection.
+  \item Cleaned the \texttt{output/} folder on startup so reruns are always idempotent and succeed without manual cleanup.
 \end{itemize}
 
 \section{Learning Outcomes}
 \begin{itemize}[leftmargin=1.5em]
-  \item Configured and verified Apache Spark 3.4.1 with PySpark in a clean, reproducible environment.
-  \item Performed schema-aware data loading, NULL handling, SparkSQL querying, and DataFrame API aggregations.
-  \item Applied partitioned Window Functions (\texttt{rank}, \texttt{row\_number}) for per-department analytical ranking.
-  \item Monitored jobs, SQL query plans, executors, and runtime properties through the Spark Web UI (\texttt{:4040}).
+  \item Distinguished lazy RDD transformations from eager actions and applied them to numeric and text datasets.
+  \item Built equivalent analytics using both the PySpark DataFrames API and SparkSQL temporary views.
+  \item Applied partitioned Window Functions (\texttt{rank}, \texttt{dense\_rank}, \texttt{row\_number}) without collapsing rows.
+  \item Persisted and validated Spark outputs across JSON, Parquet, CSV, ORC, and plain Text formats.
 \end{itemize}
 
 \end{document}

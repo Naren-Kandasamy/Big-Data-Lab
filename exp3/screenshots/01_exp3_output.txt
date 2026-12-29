@@ -1,0 +1,98 @@
+Setting default log level to "WARN".
+To adjust logging level use sc.setLogLevel(newLevel). For SparkR, use setLogLevel(newLevel).
+26/12/29 13:25:27 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+Spark Version : 3.4.1
+Master        : local[*]
+Web UI        : http://fedora:4040
+
+=== Task 1: Importing and Viewing Dataset (students.csv) ===
+root
+ |-- id: integer (nullable = true)
+ |-- name: string (nullable = true)
+ |-- department: string (nullable = true)
+ |-- marks: integer (nullable = true)
+ |-- age: integer (nullable = true)
+
++---+------+----------+-----+---+
+| id|  name|department|marks|age|
++---+------+----------+-----+---+
+|  1|  Arun|       CSE|   85| 20|
+|  2|  Bala|       EEE|   78| 21|
+|  3|Charan|       CSE|   92| 22|
+|  4| Divya|      MECH|   65| 21|
+|  5|  Esha|       EEE| null| 20|
+|  6|Farooq|       CSE|   70| 22|
++---+------+----------+-----+---+
+
+=== Task 2: Data Cleaning (Remove NULL marks) ===
++---+------+----------+-----+---+
+| id|  name|department|marks|age|
++---+------+----------+-----+---+
+|  1|  Arun|       CSE|   85| 20|
+|  2|  Bala|       EEE|   78| 21|
+|  3|Charan|       CSE|   92| 22|
+|  4| Divya|      MECH|   65| 21|
+|  6|Farooq|       CSE|   70| 22|
++---+------+----------+-----+---+
+
+=== Task 3: Create Temporary View ('students') ===
+Temporary view 'students' registered successfully.
+
+=== Task 4: SparkSQL - SELECT * FROM students ===
++---+------+----------+-----+---+
+| id|  name|department|marks|age|
++---+------+----------+-----+---+
+|  1|  Arun|       CSE|   85| 20|
+|  2|  Bala|       EEE|   78| 21|
+|  3|Charan|       CSE|   92| 22|
+|  4| Divya|      MECH|   65| 21|
+|  6|Farooq|       CSE|   70| 22|
++---+------+----------+-----+---+
+
+=== Task 5: SparkSQL - Overall Statistics ===
++--------------+-----------+-------------+
+|total_students|total_marks|average_marks|
++--------------+-----------+-------------+
+|             5|        390|         78.0|
++--------------+-----------+-------------+
+
+=== Task 6: SparkSQL - Department-wise Average Marks ===
++----------+---------+-------------+
+|department|avg_marks|student_count|
++----------+---------+-------------+
+|       CSE|    82.33|            3|
+|       EEE|     78.0|            1|
+|      MECH|     65.0|            1|
++----------+---------+-------------+
+
+=== Task 7a: DataFrame API - Department-wise Average Marks ===
++----------+-----------------+
+|department|        avg_marks|
++----------+-----------------+
+|       CSE|82.33333333333333|
+|       EEE|             78.0|
+|      MECH|             65.0|
++----------+-----------------+
+
+=== Task 7b: DataFrame API - Department-wise Count & Average ===
++----------+-----------+-----------------+
+|department|count_marks|        avg_marks|
++----------+-----------+-----------------+
+|       CSE|          3|82.33333333333333|
+|       EEE|          1|             78.0|
+|      MECH|          1|             65.0|
++----------+-----------+-----------------+
+
+=== Task 8: Window Function - Rank Employees by Salary in Department ===
++---+-------+---+-----------+------+-------+------------+---------------+
+| id|   name|age| department|salary|country|rank_in_dept|row_num_in_dept|
++---+-------+---+-----------+------+-------+------------+---------------+
+|  3|Charlie| 45|Engineering|110000|    USA|           1|              1|
+|  1|  Alice| 34|Engineering| 80000|    USA|           2|              2|
+|  4|  David| 31|  Marketing| 72000|    USA|           1|              1|
+|  2|    Bob| 28|  Marketing| 65000| Canada|           2|              2|
+|  5|    Eve| 38|      Sales| 95000|     UK|           1|              1|
++---+-------+---+-----------+------+-------+------------+---------------+
+
+Holding Spark UI open at http://fedora:4040 for 40s...
+=== All Experiment 3 tasks completed successfully ===

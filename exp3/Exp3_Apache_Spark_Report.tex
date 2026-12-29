@@ -1,0 +1,272 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=0.8in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{courier}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{hyperref}
+
+\definecolor{primary}{HTML}{000000}
+\definecolor{accent}{HTML}{000000}
+\definecolor{codebg}{HTML}{F7F7F7}
+\definecolor{codeborder}{HTML}{666666}
+\definecolor{kwcolor}{HTML}{000000}
+\definecolor{strcolor}{HTML}{000000}
+\definecolor{cmtcolor}{HTML}{444444}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=black,
+  citecolor=black,
+  pdftitle={ICS1612 Big Data Management Lab - Ex. 3 Apache Spark},
+  pdfauthor={Naren Karthik Kandasamy}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textbf{ICS1612} -- Big Data Management Laboratory}
+\rhead{\small Ex. 3: Apache Spark \& SparkSQL}
+\cfoot{\small Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstdefinestyle{pythons}{
+  language=Python,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{kwcolor}\bfseries,
+  stringstyle=\color{strcolor},
+  commentstyle=\color{cmtcolor}\itshape,
+  numbers=left,
+  numberstyle=\tiny\color{cmtcolor},
+  numbersep=6pt,
+  frame=single,
+  rulecolor=\color{codeborder},
+  breaklines=true,
+  breakatwhitespace=true,
+  showstringspaces=false,
+  tabsize=4,
+  captionpos=b
+}
+
+\lstdefinestyle{bashstyle}{
+  language=bash,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{kwcolor}\bfseries,
+  stringstyle=\color{strcolor},
+  commentstyle=\color{cmtcolor}\itshape,
+  frame=single,
+  rulecolor=\color{codeborder},
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible
+}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+  \centering
+  \vspace*{1.0cm}
+  {\Large\bfseries Sri Sivasubramaniya Nadar College of Engineering\par}
+  {\normalsize Kalavakkam -- 603 110 (An Autonomous Institution, Affiliated to Anna University, Chennai)\par}
+  \vspace{1.2cm}
+  {\large\bfseries M. Tech 5 Year Integrated in CSE -- III Year\par}
+  {\large Regulation R2023 \quad|\quad ICS1612 Big Data Management Laboratory\par}
+  \vspace{1.8cm}
+  {\color{primary}\rule{\textwidth}{1.5pt}\par}
+  \vspace{0.5cm}
+  {\Huge\bfseries ICS1612 -- Big Data Management Laboratory\par}
+  \vspace{0.4cm}
+  {\LARGE\bfseries Experiment 3\par}
+  \vspace{0.3cm}
+  {\Large Data Cleaning, SparkSQL, Aggregation, and Window Functions with Apache Spark 3.4.1\par}
+  \vspace{0.5cm}
+  {\color{primary}\rule{\textwidth}{1.5pt}\par}
+  \vfill
+  \begin{tabular}{@{}ll@{}}
+    \textbf{Name:} & Naren Karthik Kandasamy \\[0.35em]
+    \textbf{Branch:} & M.Tech Integrated CSE (5 Years) \\[0.35em]
+    \textbf{Year / Sem:} & 3/5 \\[0.35em]
+    \textbf{Faculty In-charge:} & Dr. Y.V. Lokeswari \\[0.35em]
+    \textbf{Course Outcome / Level:} & CO1, K4 \\[0.35em]
+    \textbf{Environment:} & Linux, OpenJDK 11.0.30, Python 3.10.21 (venv), Apache Spark 3.4.1 \\
+  \end{tabular}
+  \vspace{1.2cm}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\newpage
+\pagenumbering{arabic}
+
+% ==================== 1. OBJECTIVES ====================
+\section{Learning Objectives}
+\begin{itemize}[leftmargin=1.5em]
+  \item Install and configure Apache Spark 3.4.1 with OpenJDK 11 and an isolated Python 3.10 virtual environment.
+  \item Load structured CSV datasets into PySpark DataFrames with automatic schema inference.
+  \item Perform data cleaning and preprocessing (removing records containing \texttt{NULL} values).
+  \item Register DataFrames as temporary SQL views and execute SparkSQL queries for filtering, statistics, and grouping.
+  \item Compare SparkSQL aggregations with equivalent PySpark DataFrame API transformations.
+  \item Apply Window Functions (\texttt{rank}, \texttt{row\_number}) to rank records within partitioned groups without collapsing rows.
+\end{itemize}
+
+% ==================== 2. ARCHITECTURE ====================
+\section{Apache Spark Local Execution Flow}
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.8cm and 1.1cm,
+  box/.style={draw=black, rounded corners=2pt, fill=codebg, align=center, font=\footnotesize, minimum width=2.7cm, minimum height=0.85cm},
+  master/.style={draw=black, thick, rounded corners=2pt, fill=black!8, align=center, font=\footnotesize\bfseries, minimum width=3.1cm, minimum height=0.95cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, color=black}
+]
+  \node[box] (src) {CSV Input\\\scriptsize\texttt{students.csv}, \texttt{employees.csv}};
+  \node[master, right=1.0cm of src] (driver) {SparkSession (Driver)\\\scriptsize\normalfont Catalyst Optimizer, UI :4040};
+  \node[box, right=1.0cm of driver] (exec) {Local Executor (\texttt{local[*]})\\\scriptsize Partitioned Tasks};
+  \node[box, below=0.9cm of driver] (sql) {SparkSQL / DataFrame API\\\scriptsize\texttt{dropna}, \texttt{groupBy}, \texttt{Window}};
+
+  \draw[arr] (src) -- (driver);
+  \draw[arr] (driver) -- (exec);
+  \draw[arr] (sql) -- (driver);
+\end{tikzpicture}
+\end{center}
+
+% ==================== 3. ENVIRONMENT SETUP ====================
+\section{Environment Setup \& Verification}
+To avoid conflicting with the system Python installation (\texttt{3.14.10}), Python \texttt{3.10.21} was installed via \texttt{uv} into a dedicated virtual environment (\texttt{\$HOME/spark-venv}) containing \texttt{pyspark==3.4.1} and \texttt{py4j==0.10.9.7}. \texttt{SPARK\_HOME} (\texttt{\$HOME/spark}) points to Spark 3.4.1 (Scala \texttt{2.12.17}, Hadoop 3), paired with Temurin OpenJDK \texttt{11.0.30} (\texttt{/opt/jdk11}).
+
+\begin{lstlisting}[style=bashstyle]
+# Activate isolated environment and run Experiment 3
+source "$HOME/spark-env.sh"
+bash run_exp3_ubuntu.sh
+
+# Keep Spark Web UI open at http://localhost:4040 for inspection
+SPARK_UI_HOLD_SECONDS=60 bash run_exp3_ubuntu.sh
+\end{lstlisting}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{screenshots/term_00_setup_versions.png}
+  \caption{Verified OpenJDK 11.0.30, Python 3.10.21, Apache Spark 3.4.1, and project files.}
+\end{figure}
+
+% ==================== 4. DATASETS ====================
+\section{Datasets Used}
+\subsection{\texttt{students.csv}}
+\begin{tabular}{@{}rllrr@{}}
+\toprule
+\textbf{id} & \textbf{name} & \textbf{department} & \textbf{marks} & \textbf{age} \\
+\midrule
+1 & Arun & CSE & 85 & 20 \\
+2 & Bala & EEE & 78 & 21 \\
+3 & Charan & CSE & 92 & 22 \\
+4 & Divya & MECH & 65 & 21 \\
+5 & Esha & EEE & \textit{NULL} & 20 \\
+6 & Farooq & CSE & 70 & 22 \\
+\bottomrule
+\end{tabular}
+
+\subsection{\texttt{employees.csv} (Window Function Dataset)}
+\begin{tabular}{@{}rlrlrl@{}}
+\toprule
+\textbf{id} & \textbf{name} & \textbf{age} & \textbf{department} & \textbf{salary} & \textbf{country} \\
+\midrule
+1 & Alice & 34 & Engineering & 80000 & USA \\
+2 & Bob & 28 & Marketing & 65000 & Canada \\
+3 & Charlie & 45 & Engineering & 110000 & USA \\
+4 & David & 31 & Marketing & 72000 & USA \\
+5 & Eve & 38 & Sales & 95000 & UK \\
+\bottomrule
+\end{tabular}
+
+% ==================== 5. IMPLEMENTATION ====================
+\section{PySpark Implementation (\texttt{exp3\_spark\_analysis.py})}
+\lstinputlisting[style=pythons,caption={exp3\_spark\_analysis.py}]{exp3_spark_analysis.py}
+
+% ==================== 6. EXECUTION OUTPUTS ====================
+\section{Summary of Verified Outputs}
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Task} & \textbf{Verified Result} \\
+\midrule
+Task 1: Load \& Schema & 6 rows loaded; inferred types \texttt{id:int, name:string, department:string, marks:int, age:int}. \\
+Task 2: Data Cleaning & Row \texttt{id=5 (Esha)} with \texttt{NULL} marks removed; 5 valid records remain. \\
+Task 3--4: SparkSQL View & Registered temp view \texttt{students}; \texttt{SELECT * FROM students} returns 5 rows. \\
+Task 5: Statistics & \texttt{total\_students = 5}, \texttt{total\_marks = 390}, \texttt{average\_marks = 78.0}. \\
+Task 6: Dept Avg (SQL) & CSE: \texttt{82.33} (3), EEE: \texttt{78.0} (1), MECH: \texttt{65.0} (1). \\
+Task 7: DataFrame API & Matches SQL exactly (\texttt{82.33333333333333}, \texttt{78.0}, \texttt{65.0}) with counts 3, 1, 1. \\
+Task 8: Window Rank & Engineering: Charlie (110000, rank 1), Alice (80000, rank 2); Marketing: David (72000, rank 1), Bob (65000, rank 2); Sales: Eve (95000, rank 1). \\
+\bottomrule
+\end{tabularx}
+
+\noindent\textit{Note:} In the DataFrame API task, the handout snippet contained a duplicate Python dictionary key (\texttt{\{"marks":"avg", "marks":"count"\}}), which silently overwrote \texttt{avg} with \texttt{count}. In \texttt{exp3\_spark\_analysis.py}, both \texttt{count("marks")} and \texttt{avg("marks")} are passed as explicit Column expressions to \texttt{agg()} so both metrics are computed accurately.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/term_01_exp3_part1.png}
+  \caption{Terminal output: Tasks 1--5 (CSV import, schema inference, NULL cleaning, SparkSQL view and statistics).}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/term_02_exp3_part2.png}
+  \caption{Terminal output: Tasks 6--8 (SparkSQL grouping, DataFrame API aggregations, and Window Functions).}
+\end{figure}
+
+% ==================== 7. SPARK WEB UI ====================
+\section{Apache Spark Web UI (\texttt{http://localhost:4040})}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/ui_spark_jobs.png}
+  \caption{Spark 3.4.1 Jobs UI showing all 17 completed jobs for \texttt{ICS1612\_Exp3\_ApacheSpark}.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/ui_spark_sql.png}
+  \caption{Spark SQL / DataFrame UI showing 11 completed queries including temp view creation and aggregations.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/ui_spark_executors.png}
+  \caption{Spark Executors UI showing driver memory and task execution summary.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/ui_spark_environment.png}
+  \caption{Spark Environment UI confirming Spark 3.4.1, Scala 2.12.17, and Java 11 runtime properties.}
+\end{figure}
+
+% ==================== 8. BEST PRACTICES & OUTCOMES ====================
+\section{Best Practices Followed}
+\begin{itemize}[leftmargin=1.5em]
+  \item Isolated PySpark 3.4.1 inside a dedicated Python 3.10 virtual environment so global Python remains untouched.
+  \item Pinned Java 11 (\texttt{/opt/jdk11}) explicitly for Spark 3.4.1 compatibility.
+  \item Fixed the duplicate-key aggregation dictionary bug using explicit \texttt{pyspark.sql.functions} expressions.
+  \item Built a portable Ubuntu/Fedora runner script (\texttt{run\_exp3\_ubuntu.sh}) with optional \texttt{SPARK\_UI\_HOLD\_SECONDS} for live UI inspection.
+\end{itemize}
+
+\section{Learning Outcomes}
+\begin{itemize}[leftmargin=1.5em]
+  \item Configured and verified Apache Spark 3.4.1 with PySpark in a clean, reproducible environment.
+  \item Performed schema-aware data loading, NULL handling, SparkSQL querying, and DataFrame API aggregations.
+  \item Applied partitioned Window Functions (\texttt{rank}, \texttt{row\_number}) for per-department analytical ranking.
+  \item Monitored jobs, SQL query plans, executors, and runtime properties through the Spark Web UI (\texttt{:4040}).
+\end{itemize}
+
+\end{document}

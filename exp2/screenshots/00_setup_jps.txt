@@ -1,0 +1,23 @@
+$ java -version
+openjdk version "11.0.30" 2026-01-20
+OpenJDK Runtime Environment Temurin-11.0.30+7 (build 11.0.30+7)
+OpenJDK 64-Bit Server VM Temurin-11.0.30+7 (build 11.0.30+7, mixed mode)
+
+$ hadoop version | head -n 2
+Hadoop 3.3.6
+Source code repository https://github.com/apache/hadoop.git -r 1be78238728da9266a4f88195058f08fd012bf9c
+
+$ jps
+11058 NameNode
+14936 Jps
+14472 ResourceManager
+12056 NodeManager
+11228 DataNode
+11599 SecondaryNameNode
+
+$ hdfs dfs -ls /user/nkandasamy/exp2
+Found 4 items
+-rw-r--r--   1 nkandasamy supergroup        142 2026-12-29 10:43 /user/nkandasamy/exp2/customers.csv
+-rw-r--r--   1 nkandasamy supergroup        178 2026-12-29 10:43 /user/nkandasamy/exp2/goods.csv
+-rw-r--r--   1 nkandasamy supergroup        175 2026-12-29 10:43 /user/nkandasamy/exp2/items.csv
+-rw-r--r--   1 nkandasamy supergroup        287 2026-12-29 10:43 /user/nkandasamy/exp2/receipts.csv

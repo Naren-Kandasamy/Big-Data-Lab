@@ -1,0 +1,375 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=0.8in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{courier}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{hyperref}
+
+\definecolor{primary}{HTML}{000000}
+\definecolor{accent}{HTML}{000000}
+\definecolor{codebg}{HTML}{F7F7F7}
+\definecolor{codeborder}{HTML}{666666}
+\definecolor{kwcolor}{HTML}{000000}
+\definecolor{strcolor}{HTML}{000000}
+\definecolor{cmtcolor}{HTML}{444444}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  urlcolor=black,
+  citecolor=black,
+  pdftitle={ICS1612 Big Data Management Lab - Ex. 2 Hadoop Bakery Sales Analytics},
+  pdfauthor={Naren Karthik Kandasamy}
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small\textbf{ICS1612} -- Big Data Management Laboratory}
+\rhead{\small Ex. 2: Hadoop MapReduce for Bakery Sales Analytics}
+\cfoot{\small Page \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstdefinestyle{javastyle}{
+  language=Java,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\color{kwcolor}\bfseries,
+  stringstyle=\color{strcolor},
+  commentstyle=\color{cmtcolor}\itshape,
+  numbers=left,
+  numberstyle=\tiny\color{cmtcolor},
+  numbersep=6pt,
+  frame=single,
+  rulecolor=\color{codeborder},
+  breaklines=true,
+  breakatwhitespace=true,
+  showstringspaces=false,
+  tabsize=4,
+  captionpos=b
+}
+
+\lstdefinestyle{bashstyle}{
+  language=bash,
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{kwcolor}\bfseries,
+  stringstyle=\color{strcolor},
+  commentstyle=\color{cmtcolor}\itshape,
+  frame=single,
+  rulecolor=\color{codeborder},
+  breaklines=true,
+  showstringspaces=false,
+  columns=fullflexible
+}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+  \centering
+  \vspace*{1.0cm}
+  {\Large\bfseries Sri Sivasubramaniya Nadar College of Engineering\par}
+  {\normalsize Kalavakkam -- 603 110 (An Autonomous Institution, Affiliated to Anna University, Chennai)\par}
+  \vspace{1.2cm}
+  {\large\bfseries M. Tech 5 Year Integrated in CSE -- III Year (VI Semester)\par}
+  {\large Regulation R2023 \quad|\quad Academic Year: 2026--2027 (Even)\par}
+  \vspace{1.8cm}
+  {\color{primary}\rule{\textwidth}{1.5pt}\par}
+  \vspace{0.5cm}
+  {\Huge\bfseries\color{primary} ICS1612 -- Big Data Management Laboratory\par}
+  \vspace{0.4cm}
+  {\LARGE\bfseries Experiment 2\par}
+  \vspace{0.3cm}
+  {\Large Hadoop MapReduce for Comprehensive Bakery Sales Analytics\par}
+  \vspace{0.5cm}
+  {\color{primary}\rule{\textwidth}{1.5pt}\par}
+  \vfill
+  \begin{tabular}{@{}ll@{}}
+    \textbf{Name:} & Naren Karthik Kandasamy \\[0.35em]
+    \textbf{Branch:} & M.Tech Integrated CSE (5 Years) \\[0.35em]
+    \textbf{Year / Sem:} & 3/5 \\[0.35em]
+    \textbf{Faculty In-charge:} & Dr. Y.V. Lokeswari \\[0.35em]
+    \textbf{Course Outcome / Level:} & CO1, K3 \\[0.35em]
+    \textbf{Environment:} & Linux, OpenJDK 11 (\texttt{/opt/jdk11}), Hadoop 3.3.6 \\
+  \end{tabular}
+  \vspace{1.2cm}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\newpage
+\pagenumbering{arabic}
+
+% ==================== 1. LEARNING OBJECTIVES ====================
+\section{Learning Objectives}
+\begin{itemize}[leftmargin=1.5em]
+  \item Process multiple interrelated CSV datasets stored in HDFS (\texttt{customers.csv}, \texttt{goods.csv}, \texttt{items.csv}, and \texttt{receipts.csv}) using Apache Hadoop 3.3.6 MapReduce on YARN.
+  \item Implement a \textbf{reduce-side inner join} with \texttt{MultipleInputs} and tagged records to compute total spending per valid customer while excluding orphaned receipts.
+  \item Apply \textbf{composite key aggregation} (\texttt{customer\_id,date}) to detect repeat same-day purchasing patterns.
+  \item Implement a \textbf{map-side join} using Hadoop's Distributed Cache together with a \texttt{Combiner} to aggregate product sales volumes without a shuffle-heavy join.
+  \item Verify distributed job execution, counters, and HDFS outputs through the command line and the HDFS/YARN Web UIs.
+\end{itemize}
+
+% ==================== 2. PIPELINE ARCHITECTURE ====================
+\section{Bakery Analytics Pipeline Architecture}
+The solution executes three independent MapReduce jobs against the four relational CSV files staged under \texttt{/user/nkandasamy/exp2/} in HDFS.
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.1cm,
+  data/.style={draw=black, rounded corners=2pt, fill=codebg, align=center, font=\scriptsize, minimum width=2.4cm, minimum height=0.7cm},
+  job/.style={draw=black, thick, rounded corners=2pt, fill=black!8, align=center, font=\scriptsize\bfseries, minimum width=3.5cm, minimum height=0.95cm},
+  outbox/.style={draw=black, dashed, rounded corners=2pt, fill=white, align=center, font=\scriptsize, minimum width=2.6cm, minimum height=0.75cm},
+  arr/.style={-{Stealth[length=2mm]}, thick, color=black}
+]
+  % Input CSVs
+  \node[data] (cust) {\texttt{customers.csv}\\(3 rows, 142 B)};
+  \node[data, below=0.45cm of cust] (rec) {\texttt{receipts.csv}\\(7 rows, 287 B)};
+  \node[data, below=0.95cm of rec] (goods) {\texttt{goods.csv}\\(3 rows, 178 B)};
+  \node[data, below=0.45cm of goods] (items) {\texttt{items.csv}\\(7 rows, 175 B)};
+
+  % Jobs
+  \node[job, right=1.3cm of cust, yshift=-0.55cm] (j1) {CustomerSpending\\(Reduce-Side Join\\\scriptsize\normalfont\texttt{MultipleInputs})};
+  \node[job, below=0.6cm of j1] (j2) {FrequentPurchase\\(Composite Key Filter\\\scriptsize\normalfont\texttt{count > 1 / day})};
+  \node[job, below=0.6cm of j2] (j3) {ProductPerformance\\(Map-Side Join\\\scriptsize\normalfont Dist. Cache + Combiner)};
+
+  % Outputs
+  \node[outbox, right=1.2cm of j1] (o1) {\texttt{spending\_output/}\\\scriptsize\texttt{customer\_id,total}};
+  \node[outbox, right=1.2cm of j2] (o2) {\texttt{purchase\_output/}\\\scriptsize\texttt{cust,date,freq}};
+  \node[outbox, right=1.2cm of j3] (o3) {\texttt{product\_output/}\\\scriptsize\texttt{prod,name,units}};
+
+  \draw[arr] (cust.east) -- (j1.west |- cust.east);
+  \draw[arr] (rec.east) -- (j1.west |- rec.east);
+  \draw[arr] (rec.east) -- ++(0.45,0) |- (j2.west);
+  \draw[arr] (goods.east) -- node[above,font=\tiny,sloped]{cache} (j3.west |- goods.east);
+  \draw[arr] (items.east) -- (j3.west |- items.east);
+
+  \draw[arr] (j1.east) -- (o1.west);
+  \draw[arr] (j2.east) -- (o2.west);
+  \draw[arr] (j3.east) -- (o3.west);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Dataset Schema and Validation}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\toprule
+\textbf{Dataset File} & \textbf{Size / Rows} & \textbf{Schema Columns} \\
+\midrule
+\texttt{customers.csv} & 142 B (3 data rows) & \texttt{customer\_id, name, contact, registration\_date} \\
+\texttt{goods.csv}     & 178 B (3 data rows) & \texttt{product\_id, product\_name, category, unit\_price, ingredients} \\
+\texttt{items.csv}     & 175 B (7 data rows) & \texttt{receipt\_id, product\_id, quantity, unit\_price\_at\_purchase} \\
+\texttt{receipts.csv}  & 287 B (7 data rows) & \texttt{receipt\_id, customer\_id, transaction\_date, total\_amount, payment\_method} \\
+\bottomrule
+\end{tabularx}
+
+\vspace{0.5em}
+\noindent\textbf{Data Consistency Note:} Receipt \texttt{R007} references \texttt{customer\_id=999} (amount \texttt{50.00}), which does not exist in \texttt{customers.csv}. This intentionally tests the inner-join filter in \texttt{CustomerSpending.java} so only registered customers (\texttt{101}, \texttt{102}, \texttt{103}) appear in the output.
+
+\subsection{Sample Input Contents}
+\begin{lstlisting}[style=bashstyle,caption={Populated bakery CSV datasets staged in HDFS (/user/nkandasamy/exp2/)}]
+# customers.csv
+customer_id,name,contact,registration_date
+101,Naren,9876543210,2025-01-10
+102,Ananya,9876543211,2025-02-15
+103,Karthik,9876543212,2025-03-20
+
+# goods.csv
+product_id,product_name,category,unit_price,ingredients
+P01,Croissant,Pastry,60.00,Flour-Butter
+P02,Sourdough,Bread,120.00,Flour-Water-Salt
+P03,Muffin,Cake,45.00,Flour-Sugar-Egg
+
+# receipts.csv
+receipt_id,customer_id,transaction_date,total_amount,payment_method
+R001,101,2026-02-01,250.50,Card
+R002,101,2026-02-01,120.00,Cash
+R003,101,2026-02-05,149.50,UPI
+R004,102,2026-02-02,180.00,Card
+R005,102,2026-02-02,90.00,UPI
+R006,103,2026-02-03,60.00,Cash
+R007,999,2026-02-04,50.00,Cash
+
+# items.csv
+receipt_id,product_id,quantity,unit_price_at_purchase
+R001,P01,3,60.00
+R001,P03,2,45.00
+R002,P02,1,120.00
+R003,P01,2,60.00
+R004,P02,1,120.00
+R005,P03,2,45.00
+R006,P01,1,60.00
+\end{lstlisting}
+
+% ==================== 3. ENVIRONMENT SETUP & WEB UIs ====================
+\section{Cluster Setup, HDFS Staging, and Web UIs}
+All experiments were staged in \texttt{/tmp/exp2\_work} (avoiding spaces in local URIs), compiled with \textbf{Temurin OpenJDK 11.0.30} (\texttt{/opt/jdk11}), packaged into \texttt{bakery.jar}, and executed on the pseudo-distributed \textbf{Hadoop 3.3.6} YARN cluster with all five daemons active (\texttt{NameNode}, \texttt{DataNode}, \texttt{SecondaryNameNode}, \texttt{ResourceManager}, \texttt{NodeManager}).
+
+\begin{lstlisting}[style=bashstyle]
+export JAVA_HOME=/opt/jdk11
+export HADOOP_HOME=$HOME/hadoop
+export PATH=$JAVA_HOME/bin:$HADOOP_HOME/bin:$HADOOP_HOME/sbin:$PATH
+
+hdfs dfsadmin -safemode wait
+hdfs dfs -mkdir -p /user/$USER/exp2
+hdfs dfs -put -f customers.csv goods.csv items.csv receipts.csv /user/$USER/exp2/
+
+javac -classpath "$(hadoop classpath)" -d classes \
+    CustomerSpending.java FrequentPurchase.java ProductPerformance.java
+jar -cvf bakery.jar -C classes/ .
+\end{lstlisting}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.95\textwidth]{screenshots/term_00_setup_jps.png}
+  \caption{Verified Java 11 (\texttt{11.0.30}), Hadoop 3.3.6, active \texttt{jps} daemons, and staged HDFS CSV inputs.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/ui_namenode_overview.png}
+  \caption{HDFS NameNode Overview UI (\texttt{http://localhost:9870/dfshealth.html\#tab-overview}) showing active cluster and 1 live DataNode.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/ui_hdfs_explorer.png}
+  \caption{HDFS Explorer (\texttt{/user/nkandasamy/exp2}) showing all 4 input CSV files and all 3 MapReduce output directories.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{screenshots/ui_yarn_apps.png}
+  \caption{YARN ResourceManager UI (\texttt{http://localhost:8088/cluster/apps}) showing all 3 Exp. 2 MapReduce jobs in \texttt{FINISHED / SUCCEEDED} state.}
+\end{figure}
+
+\newpage
+
+% ==================== 4. TASK 1 ====================
+\section{Task 1: Customer Spending Analysis}
+\textbf{Objective:} Compute total spending per registered customer by performing a reduce-side inner join between \texttt{customers.csv} and \texttt{receipts.csv}, discarding any receipt whose \texttt{customer\_id} is absent from the customer master table.
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Component} & \textbf{Description / Data Format} \\
+\midrule
+Job ID / Command & \texttt{application\_1798521419647\_0001} \newline \texttt{hadoop jar bakery.jar CustomerSpending .../customers.csv .../receipts.csv .../spending\_output} \\
+Inputs & \texttt{customers.csv} (via \texttt{CustomerMapper}) and \texttt{receipts.csv} (via \texttt{ReceiptMapper}) registered using \texttt{MultipleInputs}. \\
+Map Input $\langle K_1, V_1 \rangle$ & \texttt{<LongWritable offset, Text csvLine>} (headers and blank lines skipped). \\
+Map Output $\langle K_2, V_2 \rangle$ & From \texttt{customers.csv}: \texttt{<"101", "CUST:Naren">}, \texttt{<"102", "CUST:Ananya">}, \texttt{<"103", "CUST:Karthik">}. \newline From \texttt{receipts.csv}: \texttt{<"101", "AMT:250.5">}, \texttt{<"101", "AMT:120.0">}, \ldots, \texttt{<"999", "AMT:50.0">}. \\
+Reduce Logic & Scans tagged values for each \texttt{customer\_id}, sets \texttt{isValidCustomer = true} on a \texttt{CUST:} tag, sums all \texttt{AMT:} values, and emits formatted output (\texttt{\%.2f}) only if \texttt{isValidCustomer} is true. \\
+Reduce Input $\langle K_2, [V_2] \rangle$ & \texttt{<"101", ["CUST:Naren", "AMT:250.5", "AMT:120.0", "AMT:149.5"]>}, \ldots, \texttt{<"999", ["AMT:50.0"]>}. \\
+Output Separator & Comma (\texttt{mapreduce.output.textoutputformat.separator = ","}). \\
+Verified Final Output & \texttt{101,520.00} \quad|\quad \texttt{102,270.00} \quad|\quad \texttt{103,60.00} \newline \textit{(Orphan receipt \texttt{R007} for unregistered customer \texttt{999} was correctly excluded.)} \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Java Implementation (\texttt{CustomerSpending.java})}
+\lstinputlisting[style=javastyle,caption={Big-Data-Lab/exp2/CustomerSpending.java}]{CustomerSpending.java}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/term_01_CustomerSpending.png}
+  \caption{Task 1 (\texttt{CustomerSpending}) YARN execution counters and verified \texttt{part-r-00000} output.}
+\end{figure}
+
+% ==================== 5. TASK 2 ====================
+\section{Task 2: Frequent Purchase Pattern Detection}
+\textbf{Objective:} Identify customers who made more than one transaction on the same calendar date using a composite key of \texttt{(customer\_id, transaction\_date)}.
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Component} & \textbf{Description / Data Format} \\
+\midrule
+Job ID / Command & \texttt{application\_1798521419647\_0002} \newline \texttt{hadoop jar bakery.jar FrequentPurchase .../receipts.csv .../purchase\_output} \\
+Input & \texttt{/user/nkandasamy/exp2/receipts.csv} (287 B, 7 data rows). \\
+Map Input $\langle K_1, V_1 \rangle$ & \texttt{<LongWritable offset, Text csvLine>} (skips empty lines and header). \\
+Map Output $\langle K_2, V_2 \rangle$ & Composite key \texttt{<Text "customer\_id,date", IntWritable 1>} (e.g., \texttt{<"101,2026-02-01", 1>}, \texttt{<"101,2026-02-01", 1>}, \texttt{<"101,2026-02-05", 1>}). \\
+Reduce Logic & Sums receipt counts for each \texttt{(customer\_id, date)} key and filters strictly for \texttt{count > 1}. \\
+Reduce Input $\langle K_2, [V_2] \rangle$ & \texttt{<"101,2026-02-01", [1, 1]>}, \texttt{<"102,2026-02-02", [1, 1]>}, single-visit groups \texttt{[1]}. \\
+Output Separator & Comma (\texttt{mapreduce.output.textoutputformat.separator = ","}). \\
+Verified Final Output & \texttt{101,2026-02-01,2} \quad|\quad \texttt{102,2026-02-02,2} \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Java Implementation (\texttt{FrequentPurchase.java})}
+\lstinputlisting[style=javastyle,caption={Big-Data-Lab/exp2/FrequentPurchase.java}]{FrequentPurchase.java}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/term_02_FrequentPurchase.png}
+  \caption{Task 2 (\texttt{FrequentPurchase}) YARN execution counters and verified \texttt{part-r-00000} output.}
+\end{figure}
+
+% ==================== 6. TASK 3 ====================
+\section{Task 3: Product Performance Analysis}
+\textbf{Objective:} Aggregate total units sold per product and enrich each \texttt{product\_id} with its human-readable \texttt{product\_name} from \texttt{goods.csv} using a map-side join via Hadoop's Distributed Cache.
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}
+\toprule
+\textbf{Component} & \textbf{Description / Data Format} \\
+\midrule
+Job ID / Command & \texttt{application\_1798521419647\_0003} \newline \texttt{hadoop jar bakery.jar ProductPerformance .../goods.csv .../items.csv .../product\_output} \\
+Inputs & \texttt{goods.csv} loaded into memory during \texttt{Mapper.setup()} via \texttt{job.addCacheFile()}; \texttt{items.csv} streamed as the primary MapReduce input. \\
+Map Input $\langle K_1, V_1 \rangle$ & \texttt{<LongWritable offset, Text csvLine>} from \texttt{items.csv} (175 B, 7 data rows). \\
+Map Output $\langle K_2, V_2 \rangle$ & \texttt{<Text "product\_id,product\_name", IntWritable quantity>} (e.g., \texttt{<"P01,Croissant", 3>}, \texttt{<"P03,Muffin", 2>}, \texttt{<"P02,Sourdough", 1>}). \\
+Combine \& Reduce Logic & \texttt{ProductReducer} serves as both \texttt{Combiner} and \texttt{Reducer}, summing \texttt{IntWritable} quantities locally on each mapper node and globally per product key. \\
+Reduce Input $\langle K_2, [V_2] \rangle$ & \texttt{<"P01,Croissant", [3, 2, 1]>}, \texttt{<"P02,Sourdough", [1, 1]>}, \texttt{<"P03,Muffin", [2, 2]>}. \\
+Output Separator & Comma (\texttt{mapreduce.output.textoutputformat.separator = ","}). \\
+Verified Final Output & \texttt{P01,Croissant,6} \quad|\quad \texttt{P02,Sourdough,2} \quad|\quad \texttt{P03,Muffin,4} \\
+\bottomrule
+\end{tabularx}
+
+\subsection{Java Implementation (\texttt{ProductPerformance.java})}
+\lstinputlisting[style=javastyle,caption={Big-Data-Lab/exp2/ProductPerformance.java}]{ProductPerformance.java}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{screenshots/term_03_ProductPerformance.png}
+  \caption{Task 3 (\texttt{ProductPerformance}) YARN execution counters and verified \texttt{part-r-00000} output.}
+\end{figure}
+
+% ==================== 7. SUMMARY & OUTCOMES ====================
+\section{Execution Summary}
+\begin{tabularx}{\textwidth}{@{}llccX@{}}
+\toprule
+\textbf{Job Class} & \textbf{Join / Key Pattern} & \textbf{Output Bytes} & \textbf{Status} & \textbf{Verified Key Results} \\
+\midrule
+\texttt{CustomerSpending}   & Reduce-side inner join (\texttt{MultipleInputs}) & 32 B & SUCCEEDED & \texttt{101:520.00}, \texttt{102:270.00}, \texttt{103:60.00} \\
+\texttt{FrequentPurchase}   & Composite key (\texttt{cust,date}) filter & 34 B & SUCCEEDED & \texttt{101 (2026-02-01): 2}, \texttt{102 (2026-02-02): 2} \\
+\texttt{ProductPerformance} & Map-side join (Dist. Cache) + Combiner & 45 B & SUCCEEDED & \texttt{P01:6}, \texttt{P02:2}, \texttt{P03:4} \\
+\bottomrule
+\end{tabularx}
+
+\section{Best Practices Followed}
+\begin{itemize}[leftmargin=1.5em]
+  \item Explicitly pinned \textbf{Java 11} (\texttt{/opt/jdk11}) for both compilation and Hadoop daemon execution to ensure bytecode compatibility with Hadoop 3.3.6.
+  \item Chose the appropriate join strategy per dataset size: \textbf{reduce-side join} with tagged records (\texttt{CUST:}/\texttt{AMT:}) for potentially large customer/receipt tables, and \textbf{map-side Distributed Cache join} for the small \texttt{goods.csv} dimension table to eliminate shuffle overhead.
+  \item Reused Hadoop \texttt{Text} and \texttt{IntWritable} objects across mapper and reducer invocations to limit garbage collection overhead.
+  \item Attached a \texttt{Combiner} (\texttt{ProductReducer}) for associative and commutative quantity summation.
+  \item Guarded numeric parsing with \texttt{try--catch (NumberFormatException)} and skipped blank or CSV header lines.
+  \item Configured \texttt{mapreduce.output.textoutputformat.separator} to \texttt{","} so outputs are immediately CSV-compatible.
+  \item Automated portable execution on Ubuntu lab machines in \texttt{run\_exp2\_ubuntu.sh}.
+\end{itemize}
+
+\section{Learning Outcomes}
+\begin{itemize}[leftmargin=1.5em]
+  \item Designed and executed a multi-job Hadoop MapReduce analytics suite across four interrelated CSV datasets stored in HDFS.
+  \item Contrasted reduce-side joins (\texttt{MultipleInputs} + record tagging) with map-side joins (Distributed Cache lookup) and validated inner-join filtering against an orphaned foreign key (\texttt{customer\_id=999}).
+  \item Implemented composite-key grouping and threshold filtering to uncover repeat same-day customer visits.
+  \item Verified all job states, counters, and output files through both CLI inspection and the HDFS/YARN Web UIs.
+\end{itemize}
+
+\end{document}
